@@ -4,9 +4,10 @@ import { loadPlayerState, savePlayerState } from '../lib/storageAdapter';
 import { calculateLevel } from '../lib/xpSystem';
 import { generateExoticPuzzle } from '../lib/generateExoticPuzzle';
 import type { DictionaryData } from '../lib/dictionary';
+import MenuHeader from './MenuHeader';
+import useGameDialog from './useGameDialog';
+import { MenuIllustration } from './MenuIllustration';
 import PageContainer from './layout/PageContainer';
-import TopBar from './TopBar';
-import BackChevronIcon from './icons/BackChevronIcon';
 import { useLanguage } from '../contexts/useLanguage';
 
 interface ExoticsHomeProps {
@@ -37,6 +38,7 @@ function getInitialRunSnapshot() {
 
 export default function ExoticsHome({ onBack, onStart, dictionary }: ExoticsHomeProps) {
   const { t } = useLanguage();
+  const { ask, notice, dialog } = useGameDialog();
   const [hasRun, setHasRun] = useState(() => getInitialRunSnapshot().hasRun);
   const [runInfo, setRunInfo] = useState<{
     foundWords: number;
@@ -46,7 +48,7 @@ export default function ExoticsHome({ onBack, onStart, dictionary }: ExoticsHome
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationProgress, setGenerationProgress] = useState({ attempts: 0, lastCount: 0 });
 
-  const handleEndRun = () => {
+  const handleEndRun = async () => {
     const run = loadExoticsRun();
     
     if (!run) {
@@ -60,7 +62,7 @@ export default function ExoticsHome({ onBack, onStart, dictionary }: ExoticsHome
       .replace('{1}', String(run.xpEarned))
       .replace('{2}', String(run.foundWords.length));
     
-    if (confirm(confirmMsg)) {
+    if (await ask({ title: '¿Terminar la partida?', message: confirmMsg, action: t('exotic.end_run') })) {
       // Sumar XP al playerState global
       const playerState = loadPlayerState();
       const oldXP = playerState.xpTotal;
@@ -115,47 +117,34 @@ export default function ExoticsHome({ onBack, onStart, dictionary }: ExoticsHome
           onStart(newRun.runId);
         } else {
           // No se pudo generar puzzle
-          alert(t('exotic.alert_generate_invalid'));
+          notice(t('exotic.alert_generate_invalid'));
           setIsGenerating(false);
         }
       } catch (error) {
         console.error('[ExoticsHome] Error al generar puzzle:', error);
-        alert(t('exotic.alert_generate_error'));
+        notice(t('exotic.alert_generate_error'));
         setIsGenerating(false);
       }
     }
   };
 
   return (
-    <PageContainer>
-      <TopBar 
-        onThemeClick={() => {}} 
-        onSettingsClick={() => {}}
-        title={t('home.exotic_title')}
-        showThemeButton={false}
-        showSettingsButton={false}
-        leftButton={
-          <button className="top-bar-btn top-bar-btn-left" onClick={onBack} aria-label={t('common.back')} title={t('common.back')}>
-            <BackChevronIcon />
-          </button>
-        }
-      />
+    <PageContainer className="menu-page exotic-menu">
+      <MenuHeader mode="exotic" title={t('home.exotic_title')} onBack={onBack} />
 
       <div className="exotics-home-container">
         <div className="exotics-tutorial">
+          <MenuIllustration scene="atlas" />
           <div className="exotics-tutorial-content">
             <h3 className="exotics-tutorial-title">{t('exotic.tutorial_title')}</h3>
             <div className="exotics-tutorial-list">
               <div className="tutorial-item">
-                <span className="tutorial-icon">💫</span>
                 <span className="tutorial-text">{t('exotic.tutorial_1')}</span>
               </div>
               <div className="tutorial-item">
-                <span className="tutorial-icon">🔑</span>
                 <span className="tutorial-text">{t('exotic.tutorial_2')}</span>
               </div>
               <div className="tutorial-item">
-                <span className="tutorial-icon">📈</span>
                 <span className="tutorial-text">{t('exotic.tutorial_3')}</span>
               </div>
             </div>
@@ -163,15 +152,11 @@ export default function ExoticsHome({ onBack, onStart, dictionary }: ExoticsHome
         </div>
 
         <button 
-          className="btn-start-exotic" 
+          className={`btn-start-exotic${hasRun ? ' continue' : ''}`}
           onClick={handleStartOrContinue}
           disabled={isGenerating}
         >
-          {isGenerating ? (
-            <>
-              <span className="spinner">⏳</span> {t('exotic.generating')}
-            </>
-          ) : hasRun ? (
+          {isGenerating ? t('exotic.generating') : hasRun ? (
             t('exotic.continue_run')
           ) : (
             t('exotic.new_run')
@@ -209,6 +194,7 @@ export default function ExoticsHome({ onBack, onStart, dictionary }: ExoticsHome
           </div>
         )}
       </div>
+      {dialog}
     </PageContainer>
   );
 }

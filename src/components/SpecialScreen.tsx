@@ -2,9 +2,10 @@ import type { Puzzle } from '../types';
 import { getEventProgressId, getEventPuzzleAvailability, type EventPuzzle } from '../lib/specialPuzzles';
 import { loadPuzzleProgress } from '../lib/storageAdapter';
 import PageContainer from './layout/PageContainer';
-import TopBar from './TopBar';
-import BackChevronIcon from './icons/BackChevronIcon';
+import MenuHeader from './MenuHeader';
+import GameMark from './icons/GameMark';
 import { useLanguage } from '../contexts/useLanguage';
+import { MenuIllustration } from './MenuIllustration';
 import HalloweenArtwork from './HalloweenArtwork';
 
 interface SpecialScreenProps {
@@ -21,55 +22,29 @@ export default function SpecialScreen({ event, puzzle, onBack, onPlay }: Special
   const availability = event
     ? getEventPuzzleAvailability(event, loadPuzzleProgress(getEventProgressId(event)))
     : null;
-  const playLabel = availability && !availability.active && availability.canContinue
+  const playLabel = availability?.canContinue
     ? t('daily.continue')
     : event?.theme === 'halloween' ? 'Entrar en Halloween' : t('events.play');
   const themeClass = event?.theme && event.theme !== 'default' ? `special-detail-${event.theme}` : '';
-  const isSummer = event?.theme === 'summer';
+  const scene = event?.theme === 'summer' ? 'coast' : event?.theme === 'mothers-day' ? 'garden' : null;
   const isHalloween = event?.theme === 'halloween';
+  const isChristmas = event?.theme === 'christmas';
+  const seasonalPage = isHalloween || isChristmas ? 'special-page-theme' : '';
 
   return (
-    <PageContainer className={themeClass ? `special-page-theme ${themeClass}` : ''}>
-      <TopBar
-        onSettingsClick={() => {}}
-        title={isHalloween ? 'Halloween' : title}
-        showThemeButton={false}
-        showSettingsButton={false}
-        leftButton={
-          <button className="top-bar-btn top-bar-btn-left" onClick={onBack} aria-label={t('common.back')} title={t('common.back')}>
-            <BackChevronIcon />
-          </button>
-        }
-      />
+    <PageContainer className={`menu-page ${seasonalPage} ${themeClass}`.trim()}>
+      <MenuHeader mode="events" title={isHalloween ? 'Halloween' : t('events.title')} onBack={onBack}
+        ornament={event && event.theme !== 'default' ? <GameMark kind={event.theme} /> : undefined} />
 
       <div className={`special-content ${themeClass}`}>
         <section className="special-card">
+          {scene && <MenuIllustration scene={scene} />}
           {isHalloween && <><span className="halloween-detail-eyebrow">26 OCTUBRE — 26 NOVIEMBRE · CADA AÑO</span><HalloweenArtwork /></>}
+          {isChristmas && <><span className="winter-landscape" aria-hidden="true" /><p className="winter-dates">15 diciembre — 15 enero</p></>}
           <div className="special-card-header">
-            {!isHalloween && <span className="special-card-icon" aria-hidden="true">
-              {isSummer ? (
-                <svg className="home-icon home-icon-summer" viewBox="0 0 48 48">
-                  <circle className="summer-sun" cx="30" cy="15" r="6" />
-                  <path className="summer-ray" d="M30 4v4" />
-                  <path className="summer-ray" d="M30 22v4" />
-                  <path className="summer-ray" d="M19 15h4" />
-                  <path className="summer-ray" d="M37 15h4" />
-                  <path className="summer-ray" d="M22.2 7.2l2.8 2.8" />
-                  <path className="summer-ray" d="M35 20l2.8 2.8" />
-                  <path d="M8 31c4.5-4 9-4 13.5 0s9 4 13.5 0" />
-                  <path d="M8 39c4.5-4 9-4 13.5 0s9 4 13.5 0" />
-                </svg>
-              ) : (
-                <svg className="home-icon" viewBox="0 0 48 48">
-                  <path d="M24 40C16 34 10 28 10 20C10 15 13 12 18 12C21 12 23 14 24 16C25 14 27 12 30 12C35 12 38 15 38 20C38 28 32 34 24 40Z" />
-                  <path d="M24 16V36" />
-                  <path d="M16 24H32" />
-                </svg>
-              )}
-            </span>}
             <div>
               <h2>{title}</h2>
-              <p>{description}</p>
+              <p>{isChristmas ? `Encuentra ${event.unlockAtWordCount} palabras para abrir el regalo del árbol y descubrir una letra más.` : description}</p>
             </div>
           </div>
 

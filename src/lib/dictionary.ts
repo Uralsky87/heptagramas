@@ -2,9 +2,7 @@ import { normalizeString } from './normalizeChar';
 
 export interface DictionaryData {
   words: string[];
-  masks: number[]; // Bitmask de letras para cada palabra
-  lens: number[]; // Longitud de cada palabra
-  byCenter: Map<string, number[]>; // Indice: letra central -> indices de palabras
+  byMask: Map<number, string[]>;
 }
 
 /**
@@ -12,7 +10,7 @@ export interface DictionaryData {
  * Bits 0-25: a-z
  * Bit 26: ñ
  */
-function letterMask(word: string): number {
+export function letterMask(word: string): number {
   let mask = 0;
   for (const char of word) {
     const code = char.charCodeAt(0);
@@ -29,8 +27,7 @@ function letterMask(word: string): number {
  * Carga y preprocesa el diccionario desde wordlist_normalizado.txt.
  */
 export async function loadDictionary(
-  wordlistContent?: string,
-  language: 'es' = 'es'
+  wordlistContent?: string
 ): Promise<DictionaryData> {
   let text: string;
 
@@ -67,25 +64,16 @@ export async function loadDictionary(
     }
   });
 
-  const words: string[] = Array.from(uniqueWords).sort();
-  const masks: number[] = [];
-  const lens: number[] = [];
-  const byCenter = new Map<string, number[]>();
+  return indexSpanishWords(Array.from(uniqueWords).sort());
+}
 
-  words.forEach((word, index) => {
-    masks.push(letterMask(word));
-    lens.push(word.length);
-
-    const letterSet = new Set(word);
-    letterSet.forEach((letter) => {
-      if (!byCenter.has(letter)) {
-        byCenter.set(letter, []);
-      }
-      byCenter.get(letter)!.push(index);
-    });
-  });
-
-  console.log(`Diccionario cargado: ${words.length} palabras unicas (${language})`);
-
-  return { words, masks, lens, byCenter };
+export function indexSpanishWords(words: string[]): DictionaryData {
+  const byMask = new Map<number, string[]>();
+  for (const word of words) {
+    const mask = letterMask(word);
+    const group = byMask.get(mask);
+    if (group) group.push(word);
+    else byMask.set(mask, [word]);
+  }
+  return { words, byMask };
 }

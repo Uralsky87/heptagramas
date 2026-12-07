@@ -10,6 +10,7 @@ interface PuzzleStatsProps {
   solutions: string[];
   foundWords: string[];
   specialMissingCenterWord?: string;
+  showTitle?: boolean;
 }
 
 export default function PuzzleStats({
@@ -17,6 +18,7 @@ export default function PuzzleStats({
   solutions,
   foundWords,
   specialMissingCenterWord,
+  showTitle = true,
 }: PuzzleStatsProps) {
   const solutionsSet = new Set(solutions);
   const foundWordsSet = new Set(foundWords);
@@ -29,10 +31,10 @@ export default function PuzzleStats({
 
   return (
     <section className="stats-section">
-      <h3 className="stats-title">📊 Estadísticas del puzzle</h3>
+      {showTitle && <h3 className="stats-title">Estadísticas del heptagrama</h3>}
 
       <div className="stats-block">
-        <h4 className="stats-subtitle">Empiezan por...</h4>
+        <h4 className="stats-subtitle">Por letra inicial</h4>
         <div className="stats-chips">
           {letters.map((letter) => {
             const letterLower = letter.toLowerCase();
@@ -49,13 +51,13 @@ export default function PuzzleStats({
         </div>
       </div>
 
-      <div className="stats-block">
-        <h4 className="stats-subtitle">Palabras de 7 o más</h4>
-        <p className="stats-value">7+: {len7PlusFound}/{len7PlusTotal}</p>
+      <div className="stats-block stats-total">
+        <h4 className="stats-subtitle">De 7 letras o más</h4>
+        <p className="stats-value">{len7PlusFound}/{len7PlusTotal}</p>
       </div>
 
       {specialMissingCenterWord && (
-        <div className="stats-block stats-special-block">
+        <div className="stats-block stats-total stats-special-block">
           <h4 className="stats-subtitle">Palabra sin letra central</h4>
           <p className="stats-value stats-special-value">
             {foundWordsSet.has(specialMissingCenterWord) ? 1 : 0}/1

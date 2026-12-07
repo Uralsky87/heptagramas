@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react';
 import type { FeedbackTone } from '../lib/feedback';
 import { useLanguage } from '../contexts/useLanguage';
+import WordToolIcon from './icons/WordToolIcon';
 
 interface WordInputProps {
   onSubmit: (word: string) => void;
@@ -88,6 +89,7 @@ export default function WordInput({
             value={inputValue}
             onKeyDown={handleKeyDown}
             placeholder={t('game.input_placeholder')}
+            aria-label={t('game.formed_word')}
             className={inputClassName}
             readOnly
           />
@@ -95,21 +97,15 @@ export default function WordInput({
             onClick={handleDeleteLetter}
             className="btn-delete-letter"
             title={t('common.clear')}
+            aria-label={t('common.clear')}
           >
-            ⌫
+            <WordToolIcon tool="erase" />
           </button>
         </div>
         <div className="button-row">
           {onShuffle && (
-            <button onClick={onShuffle} className="btn-action btn-shuffle-inline" title={t('common.shuffle')}>
-              <svg className="shuffle-icon" viewBox="0 0 48 48" aria-hidden="true">
-                <path d="M12 24A12 12 0 0 1 30 14" />
-                <path d="M30 14L26 12" />
-                <path d="M30 14L28 18" />
-                <path d="M36 24A12 12 0 0 1 18 34" />
-                <path d="M18 34L22 36" />
-                <path d="M18 34L20 30" />
-              </svg>
+            <button onClick={onShuffle} className="btn-action btn-shuffle-inline" title={t('common.shuffle')} aria-label={t('common.shuffle')}>
+              <WordToolIcon tool="shuffle" />
             </button>
           )}
           <button onClick={handleSubmit} className={submitClassName}>

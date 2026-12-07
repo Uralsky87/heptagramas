@@ -16,7 +16,7 @@ const puzzle = [...daily].sort((a, b) => familiarWordCount(b) - familiarWordCoun
 const solutions = solvePuzzle(puzzle.center, puzzle.outer, dictionary, puzzle.minLen ?? 3, puzzle.allowEnye ?? true);
 const samples = [...new Set([...common.filter((word) => solutions.includes(word)), ...solutions.filter((word) => word.length >= 4 && word.length <= 6)])].slice(0, 9);
 const definitions: Record<string, string> = {};
-for (const line of fs.readFileSync('public/definiciones_normalizado.txt', 'utf8').split('\n')) {
+for (const line of fs.readFileSync('data/legacy-es/definiciones_normalizado.txt', 'utf8').split('\n')) {
   const match = line.match(/^(\S+?)(?:\^[\d])?\s+(.+)$/);
   if (!match) continue;
   const word = normalizeString(match[1], true);

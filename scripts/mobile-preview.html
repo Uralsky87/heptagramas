@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Palabrarium · Vista móvil</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; min-height: 100dvh; display: grid; align-content: start; justify-items: center; gap: 8px; padding: 8px; background: #243630; color: #fff3da; font: 14px system-ui }
+    nav { display: flex; align-items: center; gap: 10px }
+    select { font: inherit; padding: 6px; border-radius: 6px }
+    iframe { display: block; width: min(100%, 375px); height: min(667px, calc(100dvh - 60px)); border: 0; background: #efe0c6 }
+  </style>
+</head>
+<body>
+  <nav><label for="season">Vista móvil</label>
+    <select id="season"><option value="">Hoy</option><option value="navidad">Navidad · 15 dic.</option></select>
+  </nav>
+  <iframe title="Palabrarium en móvil"></iframe>
+  <script type="module">
+    const season = document.querySelector('#season');
+    const frame = document.querySelector('iframe');
+    function openGame() {
+      frame.src = import.meta.env.BASE_URL + (season.value ? '?preview=navidad' : '');
+    }
+    season.value = new URLSearchParams(location.search).get('preview') === 'navidad' ? 'navidad' : '';
+    season.addEventListener('change', openGame);
+    openGame();
+  </script>
+</body>
+</html>

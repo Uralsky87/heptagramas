@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
+import MenuHeader from './MenuHeader';
+import EditionSwitch from './EditionSwitch';
 import PageContainer from './layout/PageContainer';
 import { downloadExportJson, importFromJson, clearAllData } from '../storage';
 import { clearRuntimeCaches, flushPendingWrites, loadPlayerState, savePlayerState } from '../lib/storageAdapter';
@@ -42,10 +44,10 @@ export default function Settings({ onBack }: SettingsProps) {
     try {
       setIsProcessing(true);
       await downloadExportJson();
-      showMessage('success', `OK ${t('settings.msg_export_success')}`);
+      showMessage('success', t('settings.msg_export_success'));
     } catch (error) {
       console.error('[Settings] Error al exportar:', error);
-      showMessage('error', `Error ${t('settings.msg_export_error')}: ` + (error instanceof Error ? error.message : t('settings.msg_unknown_error')));
+      showMessage('error', `${t('settings.msg_export_error')}: ` + (error instanceof Error ? error.message : t('settings.msg_unknown_error')));
     } finally {
       setIsProcessing(false);
     }
@@ -65,16 +67,16 @@ export default function Settings({ onBack }: SettingsProps) {
 
       if (result.success) {
         clearRuntimeCaches();
-        showMessage('success', 'OK ' + result.message);
+        showMessage('success', result.message);
         scheduleTimeout(() => {
           window.location.reload();
         }, 2000);
       } else {
-        showMessage('error', 'Error ' + result.message);
+        showMessage('error', result.message);
       }
     } catch (error) {
       console.error('[Settings] Error al importar:', error);
-      showMessage('error', `Error ${t('settings.msg_import_error')}: ` + (error instanceof Error ? error.message : t('settings.msg_unknown_error')));
+      showMessage('error', `${t('settings.msg_import_error')}: ` + (error instanceof Error ? error.message : t('settings.msg_unknown_error')));
     } finally {
       setIsProcessing(false);
       if (fileInputRef.current) {
@@ -99,13 +101,13 @@ export default function Settings({ onBack }: SettingsProps) {
       await flushPendingWrites();
       await clearAllData();
       clearRuntimeCaches();
-      showMessage('success', `OK ${t('settings.msg_delete_success')}`);
+      showMessage('success', t('settings.msg_delete_success'));
       scheduleTimeout(() => {
         window.location.reload();
       }, 2000);
     } catch (error) {
       console.error('[Settings] Error al borrar:', error);
-      showMessage('error', `Error ${t('settings.msg_delete_error')}: ` + (error instanceof Error ? error.message : t('settings.msg_unknown_error')));
+      showMessage('error', `${t('settings.msg_delete_error')}: ` + (error instanceof Error ? error.message : t('settings.msg_unknown_error')));
     } finally {
       setIsProcessing(false);
       setShowDeleteConfirm(false);
@@ -134,30 +136,26 @@ export default function Settings({ onBack }: SettingsProps) {
     } catch (error) {
       console.error('[Settings] Error al guardar sonido:', error);
       setSoundEnabled(!newValue);
-      showMessage('error', `Error ${t('settings.msg_sound_error')}`);
+      showMessage('error', `${t('settings.msg_sound_error')}`);
     }
   };
 
   return (
-    <PageContainer>
-      <header className="header">
-        <button
-          className="btn-back"
-          onClick={onBack}
-          disabled={isProcessing}
-        >
-          {t('common.back')}
-        </button>
-        <h1>{t('settings.title')}</h1>
-      </header>
+    <PageContainer className="menu-page settings-menu">
+      <MenuHeader mode="settings" title={t('settings.title')} onBack={onBack} disabled={isProcessing} />
 
       <div className="settings-container">
         {message && (
-          <div className={`settings-message settings-message-${message.type}`}>
+          <div className={`settings-message settings-message-${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>
             {message.text}
           </div>
         )}
 
+        <section className="settings-section">
+          <h2>Edición del juego</h2>
+          <p className="settings-description">Estás en la edición en castellano.</p>
+          <EditionSwitch disabled={isProcessing || showDeleteConfirm} />
+        </section>
         <section className="settings-section">
           <h2>{t('settings.sound')}</h2>
           <p className="settings-description">
@@ -172,7 +170,9 @@ export default function Settings({ onBack }: SettingsProps) {
               className={`toggle-btn ${soundEnabled ? 'toggle-active' : ''}`}
               onClick={handleToggleSound}
               disabled={isProcessing}
-              aria-label={soundEnabled ? t('settings.sound_aria_disable') : t('settings.sound_aria_enable')}
+              role="switch"
+              aria-checked={soundEnabled}
+              aria-label={t('settings.sound_effects_label')}
             >
               <span className="toggle-slider" />
             </button>
@@ -247,6 +247,7 @@ export default function Settings({ onBack }: SettingsProps) {
                 className="settings-confirm-input"
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
+                aria-label={t('settings.confirm_placeholder')}
                 placeholder={t('settings.confirm_placeholder')}
                 autoFocus
               />

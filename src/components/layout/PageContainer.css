@@ -42,13 +42,9 @@
 
 .page-container-inner.special-page-theme.special-game-theme-christmas,
 .page-container-inner.special-page-theme.special-detail-christmas {
-  background:
-    radial-gradient(circle at 50% 0%, rgba(255, 251, 236, 0.82) 0%, rgba(255, 251, 236, 0) 34%),
-    linear-gradient(180deg, rgba(247, 244, 228, 0.98) 0%, rgba(224, 237, 218, 0.96) 100%);
-  border-color: rgba(31, 122, 73, 0.5);
-  box-shadow:
-    0 22px 60px rgba(24, 64, 43, 0.24),
-    0 4px 18px rgba(126, 37, 42, 0.16);
+  background: var(--play-sheet, #f3e7d0);
+  border-color: #ad946b;
+  box-shadow: 0 18px 40px #20352b2e;
 }
 
 .page-container-inner.special-page-theme.special-game-theme-summer,

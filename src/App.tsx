@@ -2,6 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import './App.css';
 import './styles/halloween.css';
 import './styles/baseStyle.css';
+import './styles/christmas.css';
+import './styles/menus.css';
+import './styles/mobilePlay.css';
 import Home from './components/Home';
 import Game from './components/Game';
 import DailyScreen from './components/DailyScreen';
@@ -16,16 +19,17 @@ import InitialLoadingScreen from './components/InitialLoadingScreen';
 import { useUpdateChecker } from './lib/useUpdateChecker';
 import { useLanguage } from './contexts/useLanguage';
 import type { Puzzle } from './types';
-import { loadDictionary, type DictionaryData } from './lib/dictionary';
-import { getDailySession, getPuzzleForDailySession, preloadDailySessions } from './lib/dailySession';
+import { getSpanishDictionary, type SpanishVersion } from './lib/spanishLexicon';
+import { spanishClassicBoards } from './lib/spanishCatalog';
+import type { DictionaryData } from './lib/dictionary';
+import { getDailyKey, getDailySession, getPuzzleForDailySession, preloadDailySessions } from './lib/dailySession';
 import { applyTheme, getThemeById } from './lib/themes';
 import { applyFont } from './lib/fonts';
 import { runAppVersionMigrations } from './lib/appVersionMigrations';
 import { migrateFromLocalStorage, getPlayerState, openDatabase, setPlayerState } from './storage';
-import { preloadExoticsRun } from './lib/exoticsStorage';
+import { loadExoticsRun, preloadExoticsRun } from './lib/exoticsStorage';
 import { loadPuzzleProgress } from './lib/storageAdapter';
 import { prepareEventEntry } from './lib/eventEntry';
-import PageContainer from './components/layout/PageContainer';
 import { getEventProgressId, getEventPuzzleAvailability, getEventPuzzleById, MOTHERS_DAY_PROGRESS_ID } from './lib/specialPuzzles';
 
 // Importar tests solo en desarrollo (disponibles en consola)
@@ -51,15 +55,16 @@ export default function App() {
   const [selectedClassicPuzzle, setSelectedClassicPuzzle] = useState<Puzzle | null>(null);
   const [selectedDailyDateKey, setSelectedDailyDateKey] = useState<string | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-  const [dictionary, setDictionary] = useState<DictionaryData | null>(null);
+  const [loadedDictionary, setDictionary] = useState<{version: SpanishVersion; data: DictionaryData} | null>(null);
   const [dictionaryLoadError, setDictionaryLoadError] = useState<string | null>(null);
+  const [startupError, setStartupError] = useState<string | null>(null);
   const [puzzles, setPuzzles] = useState<Puzzle[] | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
   const [navigationStack, setNavigationStack] = useState<Screen[]>(['home']);
   const [eventEntry, setEventEntry] = useState<{ eventId: string; play: boolean; error: string | null } | null>(null);
   const eventEntryController = useRef<AbortController | null>(null);
   const { updateAvailable, isUpdating, handleUpdate, showPersistentMessage } = useUpdateChecker();
-  const { language, t } = useLanguage();
+  const { t, onEditionReady } = useLanguage();
 
   // Screen changes share one document, so the browser must not restore an old offset.
   useLayoutEffect(() => {
@@ -73,14 +78,20 @@ export default function App() {
   }, [currentScreen, selectedClassicPuzzle?.id, selectedDailyDateKey, selectedEventId]);
 
   const screenNeedsDictionary =
-    currentScreen === 'daily' ||
     currentScreen === 'daily-game' ||
-    currentScreen === 'classic' ||
     currentScreen === 'classic-game' ||
     currentScreen === 'event-game' ||
     currentScreen === 'special-game' ||
     currentScreen === 'exotic' ||
     currentScreen === 'exotic-play';
+
+  const dailySession = isHydrated && puzzles && selectedDailyDateKey && currentScreen === 'daily-game'
+    ? getDailySession(selectedDailyDateKey, puzzles) : null;
+  const puzzleId = dailySession?.puzzleId ?? selectedClassicPuzzle?.id;
+  const modernBoard = (currentScreen === 'daily-game' || currentScreen === 'classic-game') && puzzleId?.startsWith('es1-');
+  const modernExotic = currentScreen === 'exotic' || (currentScreen === 'exotic-play' && loadExoticsRun()?.lexicon === 'es1');
+  const version: SpanishVersion = modernBoard || modernExotic ? 'es1' : 'legacy';
+  const dictionary = loadedDictionary?.version === version ? loadedDictionary.data : null;
 
   const cleanupLocalDevCaches = async () => {
     if (!import.meta.env.DEV) {
@@ -248,7 +259,7 @@ export default function App() {
         console.log('[App] Almacenamiento inicializado');
       } catch (error) {
         console.error('[App] Error al inicializar:', error);
-        alert('Error al inicializar la aplicación. Por favor recarga la página.');
+        setStartupError('No se pudo preparar el almacenamiento de tus partidas.');
       }
     }
 
@@ -271,22 +282,16 @@ export default function App() {
 
   // Cargar diccionario solo cuando una pantalla lo necesita
   useEffect(() => {
-    if (!screenNeedsDictionary || dictionary) {
-      return;
-    }
-
-    console.log('[App] Cargando diccionario en español');
+    if (!screenNeedsDictionary || !isHydrated || !puzzles) return;
+    let active = true;
     setDictionaryLoadError(null);
-    loadDictionary(undefined, language)
-      .then((dict) => {
-        console.log('Diccionario recibido:', dict.words.length, 'palabras');
-        setDictionary(dict);
-      })
-      .catch((err) => {
-        console.error('Error al cargar diccionario:', err);
-        setDictionaryLoadError(err instanceof Error ? err.message : 'Error desconocido');
-      });
-  }, [dictionary, language, screenNeedsDictionary]);
+    getSpanishDictionary(version).then(data => {
+      if (active) setDictionary({ version, data });
+    }).catch(error => {
+      if (active) setDictionaryLoadError(error instanceof Error ? error.message : 'Error desconocido');
+    });
+    return () => { active = false; };
+  }, [screenNeedsDictionary, version, isHydrated, puzzles]);
 
   // Cargar puzzles por idioma de forma lazy para reducir bundle inicial.
   useEffect(() => {
@@ -298,11 +303,11 @@ export default function App() {
         console.log('[App] Cargando puzzles en español');
         const module = await import('./data/puzzles.json');
         if (!isCancelled) {
-          setPuzzles(module.default as Puzzle[]);
+          setPuzzles([...(module.default as Puzzle[]), ...spanishClassicBoards]);
         }
       } catch (error) {
         console.error('[App] Error al cargar puzzles:', error);
-        alert('Error al cargar los puzzles. Por favor recarga la página.');
+        if (!isCancelled) setStartupError('No se pudieron cargar los heptagramas.');
       }
     }
 
@@ -311,9 +316,13 @@ export default function App() {
     return () => {
       isCancelled = true;
     };
-  }, [language]);
+  }, []);
 
-  if (screenNeedsDictionary && dictionaryLoadError) {
+  const loadError = startupError ?? (screenNeedsDictionary && dictionaryLoadError ? `No se pudo cargar el diccionario. ${dictionaryLoadError}` : null);
+  useEffect(() => {
+    if ((isHydrated && puzzles) || loadError) onEditionReady?.();
+  }, [isHydrated, puzzles, loadError, onEditionReady]);
+  if (loadError) {
     return (
       <>
         <UpdateBanner
@@ -322,13 +331,9 @@ export default function App() {
           showPersistentMessage={showPersistentMessage}
           onUpdate={handleUpdate}
         />
-        <div className="app">
-          <header className="header">
-            <h1>Palabrarium</h1>
-            <p className="puzzle-title">No se pudo cargar el diccionario.</p>
-            <p className="puzzle-title">{dictionaryLoadError}</p>
-          </header>
-        </div>
+        <InitialLoadingScreen error message={loadError}>
+          <button onClick={() => window.location.reload()}>Volver a cargar</button>
+        </InitialLoadingScreen>
       </>
     );
   }
@@ -457,19 +462,12 @@ export default function App() {
 
   if (eventEntry) {
     screenContent = (
-      <PageContainer>
-        <div className="game-screen">
-          <p role={eventEntry.error ? 'alert' : 'status'}>
-            {eventEntry.error ?? 'Cargando tu progreso…'}
-          </p>
-          {eventEntry.error && (
-            <button className="btn-action" onClick={() => { void openEvent(eventEntry.eventId, eventEntry.play); }}>
-              Reintentar
-            </button>
-          )}
-          <button className="btn-action" onClick={cancelEventEntry}>Volver</button>
-        </div>
-      </PageContainer>
+      <InitialLoadingScreen message={eventEntry.error ?? 'Cargando tu progreso…'} error={Boolean(eventEntry.error)}>
+        {eventEntry.error && (
+          <button onClick={() => { void openEvent(eventEntry.eventId, eventEntry.play); }}>Reintentar</button>
+        )}
+        <button onClick={cancelEventEntry}>Volver</button>
+      </InitialLoadingScreen>
     );
   } else if (currentScreen === 'home') {
     screenContent = (
@@ -490,12 +488,13 @@ export default function App() {
         onBack={handleBackToHome}
       />
     );
-  } else if (currentScreen === 'daily-game' && selectedDailyDateKey) {
-    const session = getDailySession(selectedDailyDateKey, puzzles, language);
+  } else if (currentScreen === 'daily-game' && dailySession && selectedDailyDateKey) {
+    const session = dailySession;
     const puzzle = getPuzzleForDailySession(session, puzzles);
 
     screenContent = (
       <Game
+        key={session.progressId}
         initialPuzzle={puzzle}
         dictionary={dictionary!}
         allPuzzles={puzzles}
@@ -516,6 +515,12 @@ export default function App() {
   } else if (currentScreen === 'classic-game' && selectedClassicPuzzle) {
     screenContent = (
       <Game
+        key={selectedClassicPuzzle.id}
+        onChangeClassic={puzzle => {
+          setSelectedClassicPuzzle(puzzle);
+          window.history.replaceState({ ...window.history.state, classicPuzzleId: puzzle.id }, '');
+        }}
+        onOpenDaily={() => handlePlayDaily(getDailyKey())}
         initialPuzzle={selectedClassicPuzzle}
         dictionary={dictionary!}
         allPuzzles={puzzles}

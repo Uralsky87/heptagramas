@@ -13,12 +13,14 @@ export interface FeedbackSignal {
   id: number;
   kind: FeedbackBannerKind;
   text: string;
+  reward?: string;
 }
 
 export interface SubmissionFeedbackIntent {
   bannerKind: FeedbackBannerKind;
   detailTone: FeedbackTone;
   bannerText?: string;
+  reward?: string;
   successAnimation?: boolean;
   errorAnimation?: boolean;
   sound?: 'success' | 'superhepta' | 'error' | 'none';

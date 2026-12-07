@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "tsx scripts/testDailySelection.ts && tsx scripts/testSpanishLexicon.ts && tsx scripts/testCatalanLexicon.ts",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test-progress-safety": "node scripts/testProgressSafety.mjs",
@@ -17,6 +18,7 @@
     "test-femininos": "node scripts/buildWordlistNormalized.cjs"
   },
   "dependencies": {
+    "fflate": "0.8.2",
     "idb": "^8.0.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"

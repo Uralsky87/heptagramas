@@ -91,6 +91,10 @@ try {
   });
   await cdp('Page.enable');
   await cdp('Runtime.enable');
+  if (process.argv.includes('--reduced-motion')) {
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 1, mobile: true });
+  }
   const loaded = new Promise((resolve) => events.set('Page.loadEventFired', resolve));
   await cdp('Page.navigate', { url: testUrl });
   await loaded;

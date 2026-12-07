@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../contexts/useLanguage';
 import type { FeedbackSignal, FeedbackTone, SubmissionFeedbackIntent } from './feedback';
 import { playErrorSound, playSuccessSound, playSuperHeptaSound } from './soundEffects';
@@ -38,8 +38,10 @@ export default function useSubmissionFeedback() {
   const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const submitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const frameRef = useRef<number | null>(null);
 
   const clearTimers = () => {
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     if (successTimerRef.current) {
       clearTimeout(successTimerRef.current);
       successTimerRef.current = null;
@@ -79,13 +81,15 @@ export default function useSubmissionFeedback() {
       id: nextIdRef.current,
       kind: intent.bannerKind,
       text: bannerText,
+      reward: intent.reward,
     });
     setFeedbackTone(intent.detailTone);
+    setSuccessAnimation(false);
+    setErrorAnimation(false);
+    setSubmitPulseTone(null);
 
     if (intent.successAnimation) {
-      setSuccessAnimation(false);
-      setSubmitPulseTone(null);
-      requestAnimationFrame(() => {
+      frameRef.current = requestAnimationFrame(() => {
         setSuccessAnimation(true);
         setSubmitPulseTone('success');
       });
@@ -94,9 +98,7 @@ export default function useSubmissionFeedback() {
     }
 
     if (intent.errorAnimation) {
-      setErrorAnimation(false);
-      setSubmitPulseTone(null);
-      requestAnimationFrame(() => {
+      frameRef.current = requestAnimationFrame(() => {
         setErrorAnimation(true);
         setSubmitPulseTone('error');
       });
@@ -123,13 +125,13 @@ export default function useSubmissionFeedback() {
     runHaptic(intent.haptic);
   };
 
-  const dismissBanner = () => {
+  const dismissBanner = useCallback(() => {
     setBanner(null);
-  };
+  }, []);
 
-  const resetFeedbackTone = () => {
+  const resetFeedbackTone = useCallback(() => {
     setFeedbackTone('neutral');
-  };
+  }, []);
 
   return {
     banner,

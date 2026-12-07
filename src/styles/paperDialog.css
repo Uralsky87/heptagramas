@@ -1,0 +1,48 @@
+.paper-dialog {
+  box-sizing: border-box;
+  width: min(420px, calc(100% - 32px));
+  max-height: min(82dvh, 620px);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--ink-pine);
+  background: var(--paper-surface);
+  border: 1px solid var(--paper-rule);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px #1c302c42;
+}
+.paper-dialog::backdrop { background: #192b25a6; }
+.paper-dialog-body { padding: 18px; }
+.paper-dialog-header {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding-bottom: 10px; border-bottom: 3px double var(--paper-rule);
+}
+.paper-dialog-header h2 {
+  margin: 0; min-width: 0; overflow-wrap: anywhere;
+  color: var(--ink-pine); font: normal 27px/1.15 var(--base-heading);
+}
+.paper-dialog .definition-close {
+  width: 44px; height: 44px; flex: none; padding: 0;
+  background: transparent; color: var(--ink-muted); border: 1px solid var(--paper-rule);
+  border-radius: 7px; font: 24px/1 var(--base-heading);
+}
+.paper-dialog .definition-text {
+  margin: 14px 0 2px; color: #473c2e; overflow-wrap: anywhere;
+  font: normal 18px/1.55 var(--base-heading);
+}
+.confirmation-message { margin: 14px 0 18px; color: var(--ink-muted); white-space: pre-line; font: 14px/1.55 var(--app-font); }
+.confirmation-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.confirmation-actions button {
+  flex: 1 1 auto; min-height: 46px; padding: 8px 10px; border: 1px solid var(--paper-rule);
+  background: #f0e2c9; color: var(--ink-muted); font: 600 13px/1.4 var(--app-font);
+}
+.confirmation-actions .confirm-action { background: var(--ink-terracotta); border-color: var(--ink-terracotta); color: #fff6e3; }
+.dictionary-entry { padding: 12px 0; border-bottom: 1px solid var(--paper-rule); overflow-wrap: anywhere; }
+.dictionary-entry h3 { margin: 0; font: 24px/1.3 var(--base-heading); }
+.dictionary-entry h4 { margin: 10px 0 4px; color: var(--ink-muted); font: 600 14px/1.5 var(--app-font); }
+.dictionary-entry ol { margin: 0; padding-inline-start: 1.5em; }
+.dictionary-entry li, .dictionary-entry p { margin: 4px 0; color: var(--ink-pine); font: 17px/1.5 var(--base-heading); }
+.lemma-link { background: transparent; border: 0; color: var(--ink-terracotta); font: inherit; text-decoration: underline; padding: 5px 2px; }
+.dictionary-credit { padding-top: 12px; color: var(--ink-muted); font: 13px/1.5 var(--app-font); }
+.dictionary-credit a { display: inline-block; padding: 4px; color: inherit; }

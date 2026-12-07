@@ -9,7 +9,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon-192.svg', 'icon-512.svg'],
+      includeAssets: ['icon-192.svg', 'icon-512.svg', 'i18n/es.json', 'ca/LEXIC.txt', 'ca/LGPL-2.1.txt', 'wordlist_normalizado.txt', 'es/lexico-1/*'],
       manifest: {
         name: 'Palabrarium',
         short_name: 'Palabrarium',
@@ -38,20 +38,9 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
           {
-            urlPattern: ({ url }) =>
-              url.pathname.endsWith('/wordlist_normalizado.txt') ||
-              url.pathname.endsWith('/definiciones_normalizado.txt'),
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'game-text-assets',
-              expiration: {
-                maxEntries: 2,
-                maxAgeSeconds: 60 * 60 * 24 * 30,
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith('/ca/mots-v1.txt'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'palabrarium-ca-lexicon', cacheableResponse: { statuses: [200] } },
           },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

@@ -1,0 +1,114 @@
+/* The winter invitation and its playable board share paper, pine and brass. */
+.winter-landscape {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 640 / 244;
+  background: #254742 url('/christmas-village.svg') center / cover no-repeat;
+}
+.winter-landscape::after {
+  content: "";
+  position: absolute;
+  left: 35.3%; top: 20.9%;
+  width: 9px; height: 9px;
+  background: #ffe2a6;
+  clip-path: polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);
+  transform: translate(-50%,-50%);
+  animation: winter-starlight 3s ease-in-out 2 alternate;
+}
+@keyframes winter-starlight {
+  from { opacity: .25; } to { opacity: .95; }
+}
+.home-menu .winter-invitation, .upcoming-event {
+  display: block; overflow: hidden; padding: 0;
+  border: 1px solid #9a8056; border-radius: 12px;
+  background: #193e37; text-align: left; box-shadow: 0 4px 12px #50391f1a;
+}
+.winter-invitation::before { display: none; }
+.winter-invitation-copy, .upcoming-copy { display: block; padding: 16px 19px; }
+.winter-dates, .upcoming-copy > span {
+  display: block; font: 11px/1.5 var(--app-font); color: #ebd0a1;
+  text-transform: uppercase; letter-spacing: 1px;
+}
+.winter-title, .upcoming-copy h2 {
+  display: block; font: normal 31px/1.12 var(--base-heading);
+  color: #fff3da; margin: 4px 0 12px; letter-spacing: -.5px;
+}
+.winter-enter {
+  display: flex; justify-content: space-between; align-items: center;
+  padding-top: 11px; border-top: 1px solid #8e9978; color: #f5dfb2; font: 13px var(--app-font);
+}
+.winter-enter > span { font-size: 19px; }
+.upcoming-copy p { margin: 0; color: #f4dfb8; font: 13px/1.5 var(--app-font); }
+.upcoming-event { margin-bottom: 16px; }
+.event-card-christmas .winter-landscape { border-radius: 7px; margin-bottom: 12px; }
+
+.page-container-inner.special-page-theme:is(.special-game-theme-christmas, .special-detail-christmas) {
+  background: #f3e7d0; border-color: #ad946b; color: #2e4639;
+}
+.special-detail-christmas .top-bar-title, .special-game-theme-christmas .top-bar-title {
+  font: normal 23px/1.2 var(--base-heading); color: #284638;
+}
+.special-content.special-detail-christmas { padding: 0; background: transparent; border: 0; box-shadow: none; }
+.special-detail-christmas .special-card {
+  display: block; padding: 0 18px 18px; overflow: hidden; border: 1px solid #b39c74;
+  background: #fff4df; box-shadow: 0 4px 12px #62492f12;
+}
+.special-detail-christmas .winter-landscape { width: calc(100% + 36px); margin: 0 -18px 17px; }
+.special-detail-christmas .special-card .winter-dates { color: #735138; margin-bottom: 7px; }
+.special-detail-christmas .special-card h2 { font: normal 32px/1.1 var(--base-heading); color: #23463b; }
+.special-detail-christmas .special-card-header p { color: #625440; font: 13px/1.55 var(--app-font); }
+.special-detail-christmas .special-puzzle-preview {
+  display: flex; flex-direction: row; justify-content: center; padding: 12px 0; margin: 16px 0;
+  background: transparent; border: 0; border-block: 1px solid #cebc97; border-radius: 0;
+}
+.special-detail-christmas .btn-play-today, .special-game-theme-christmas .btn-submit,
+.special-game-theme-christmas .event-gift-button {
+  background: #813e37; color: #fff5dd; border: 1px solid #73362f; border-radius: 8px; min-height: 44px;
+}
+.special-detail-christmas .btn-play-today { width: 100%; }
+.special-game-theme-christmas .heptagram-section {
+  background: radial-gradient(ellipse at 50% 40%, #f9f0d7, #e5d5ad);
+  border: 1px solid #bda77c; box-shadow: inset 0 0 0 4px #f4e8cc, inset 0 0 0 5px #c6b388;
+}
+.special-game-theme-christmas .event-gift-panel {
+  border: 1px solid #c0a57b; background: #fff4df; box-shadow: none;
+}
+.play-christmas .found-section .found-header { border: 0; padding: 0; margin-bottom: 8px; }
+.play-christmas .found-section :is(.counter, .level-badge, .superhepta-counter) {
+  color: #4a5947; background: transparent; border: 0; box-shadow: none; padding: 0; white-space: nowrap;
+}
+.play-christmas .found-section .counter { font: 13px var(--app-font); }
+.play-christmas .found-section .level-badge { font: 10px var(--app-font); }
+.play-christmas .found-list { display: flex; flex-wrap: wrap; gap: 7px; }
+.play-christmas .found-section .found-list li { min-height: 44px; padding: 7px 10px; outline: 0; box-shadow: none; background: #f5e8ce; color: #425240; border: 1px solid #c5b28d; font: 14px var(--app-font); }
+.play-christmas .found-section .found-list li:is(.superhepta, .special-word) { color: #5e4428; background: #ead9ad; border-color: #b29666; }
+.play-christmas .found-progress { display: block; height: 3px; margin-bottom: 10px; background: #dac9a9; border-radius: 2px; overflow: hidden; }
+.play-christmas .found-progress > span { display: block; height: 100%; }
+.special-game-theme-christmas .event-gift-copy h2 { color: #294638; font: normal 22px/1.2 var(--base-heading); }
+.special-game-theme-christmas .event-gift-icon {
+  background: #385446; color: #f8deb4; border: 1px solid #ae9263; box-shadow: inset 0 0 0 3px #385446, inset 0 0 0 4px #ae9263;
+}
+.special-game-theme-christmas .event-gift-panel-open .event-gift-icon { animation: unwrap-letter .5s ease-out; }
+.winter-parcel {
+  position: relative; display: block; width: 25px; height: 20px; margin-top: 6px;
+  border: 1.5px solid #e8c99a; border-top: 4px double #e8c99a;
+  background: linear-gradient(90deg, transparent 44%, #f2d394 44% 56%, transparent 56%), #915047;
+}
+.winter-parcel::before, .winter-parcel::after {
+  content: ""; position: absolute; width: 9px; height: 6px; top: -11px;
+  border: 1.5px solid #f2d394; border-radius: 65% 65% 0 65%;
+}
+.winter-parcel::before { right: 50%; transform: rotate(12deg); }
+.winter-parcel::after { left: 50%; transform: scaleX(-1) rotate(12deg); }
+@keyframes unwrap-letter { from { transform: rotate(-6deg) scale(.93); } }
+.winter-gift-progress {
+  display: block; width: 100%; height: 5px; margin-top: 9px; accent-color: #8d503c;
+  appearance: none; border: 0; background: #e2d2b1; border-radius: 6px; overflow: hidden;
+}
+.winter-gift-progress::-webkit-progress-bar { background: #e2d2b1; }
+.winter-gift-progress::-webkit-progress-value { background: #8d503c; }
+.winter-gift-progress::-moz-progress-bar { background: #8d503c; }
+@media (prefers-reduced-motion: reduce) {
+  .winter-landscape::after, .special-game-theme-christmas .event-gift-panel-open .event-gift-icon { animation: none; }
+}

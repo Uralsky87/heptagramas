@@ -557,14 +557,19 @@ svg g {
   justify-content: center;
 }
 
-.btn-shuffle-inline .shuffle-icon {
-  width: 30px;
-  height: 30px;
-  stroke: var(--theme-ui-icon);
-  fill: none;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.word-tool-icon {
+  display: block;
+  flex: none;
+  pointer-events: none;
+}
+
+.btn-delete-letter, .btn-shuffle-inline {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn-delete-letter:active .word-tool-icon,
+.btn-shuffle-inline:active .word-tool-icon {
+  opacity: .7;
 }
 
 .btn-shuffle-inline:hover {
@@ -597,10 +602,6 @@ svg g {
   background: linear-gradient(180deg, #ffe5f0 0%, #dcb4e9 100%);
   border-color: #ad4d9c;
   box-shadow: 0 5px 14px rgba(124, 55, 132, 0.24);
-}
-
-.special-game-theme .btn-shuffle-inline .shuffle-icon {
-  stroke: #702a78;
 }
 
 .special-game-theme .btn-submit {
@@ -638,10 +639,6 @@ svg g {
   box-shadow: 0 5px 14px rgba(24, 64, 43, 0.2);
 }
 
-.special-game-theme-christmas .btn-shuffle-inline .shuffle-icon {
-  stroke: #183f2b;
-}
-
 .special-game-theme-christmas .btn-submit {
   background: linear-gradient(135deg, #b3262d 0%, #0f5632 100%);
   color: #fff9e8;
@@ -676,10 +673,6 @@ svg g {
   background: linear-gradient(180deg, #ffe9a8 0%, #a9e6e4 100%);
   border-color: #0e7fa0;
   box-shadow: 0 5px 14px rgba(14, 127, 160, 0.2);
-}
-
-.special-game-theme-summer .btn-shuffle-inline .shuffle-icon {
-  stroke: #07566d;
 }
 
 .special-game-theme-summer .btn-submit {
@@ -3522,43 +3515,26 @@ svg g {
 }
 
 @keyframes successFlash {
-  0% {
-    border-color: #e0e0e0;
-  }
-  25% {
-    border-color: #48bb78;
-    box-shadow: 0 0 0 4px rgba(72, 187, 120, 0.2);
-  }
-  50% {
-    border-color: #38a169;
-    box-shadow: 0 0 0 6px rgba(72, 187, 120, 0.15);
-  }
-  75% {
-    border-color: #48bb78;
-    box-shadow: 0 0 0 4px rgba(72, 187, 120, 0.1);
-  }
+  0%,
   100% {
-    border-color: #e0e0e0;
+    border-color: var(--play-rule, var(--theme-ui-border));
     box-shadow: none;
+  }
+  35% {
+    border-color: #657d5d;
+    box-shadow: 0 0 0 3px rgba(101, 125, 93, 0.19);
   }
 }
 
 @keyframes errorFlash {
-  0% {
-    border-color: var(--theme-ui-border);
-    box-shadow: none;
-  }
-  25% {
-    border-color: #cf6653;
-    box-shadow: 0 0 0 4px rgba(207, 102, 83, 0.18);
-  }
-  50% {
-    border-color: #b5483c;
-    box-shadow: 0 0 0 6px rgba(207, 102, 83, 0.12);
-  }
+  0%,
   100% {
-    border-color: var(--theme-ui-border);
+    border-color: var(--play-rule, var(--theme-ui-border));
     box-shadow: none;
+  }
+  35% {
+    border-color: #a25c49;
+    box-shadow: 0 0 0 3px rgba(162, 92, 73, 0.18);
   }
 }
 
@@ -3608,30 +3584,18 @@ svg g {
   }
 }
 
-/* Animación de éxito en el board SVG */
-.svg-container.success-bounce {
-  animation: successBounce 0.6s ease;
+/* Al acertar, se ilumina el contorno sin mover las letras del tablero. */
+.center-polygon.center-confirmed {
+  stroke: #fff1c9;
+  stroke-width: 2;
+  stroke-opacity: 0;
+  transition: none;
+  animation: centerConfirm 440ms ease-out;
 }
 
-@keyframes successBounce {
-  0% {
-    transform: scale(1);
-  }
-  15% {
-    transform: scale(1.05) rotate(1deg);
-  }
-  30% {
-    transform: scale(0.98) rotate(-1deg);
-  }
-  45% {
-    transform: scale(1.02) rotate(0.5deg);
-  }
-  60% {
-    transform: scale(0.99) rotate(-0.5deg);
-  }
-  100% {
-    transform: scale(1) rotate(0deg);
-  }
+@keyframes centerConfirm {
+  0%, 100% { stroke-opacity: 0; }
+  25% { stroke-opacity: .85; }
 }
 
 .btn-submit.submit-success-pop {
@@ -3647,8 +3611,8 @@ svg g {
     transform: scale(1);
   }
   45% {
-    transform: scale(1.06);
-    box-shadow: 0 10px 20px rgba(81, 142, 98, 0.25);
+    transform: scale(1.025);
+    box-shadow: 0 3px 8px rgba(77, 95, 67, 0.22);
   }
   100% {
     transform: scale(1);
@@ -3660,8 +3624,8 @@ svg g {
     transform: scale(1);
   }
   45% {
-    transform: scale(0.96);
-    box-shadow: 0 10px 20px rgba(184, 106, 90, 0.22);
+    transform: scale(0.975);
+    box-shadow: 0 3px 8px rgba(135, 80, 62, 0.2);
   }
   100% {
     transform: scale(1);
@@ -3674,7 +3638,7 @@ svg g {
   .word-input.error-flash,
   .input-container.success-pulse,
   .input-container.error-pulse,
-  .svg-container.success-bounce,
+  .center-polygon.center-confirmed,
   .btn-submit.submit-success-pop,
   .btn-submit.submit-error-pop {
     animation: none;

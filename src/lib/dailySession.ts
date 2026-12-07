@@ -4,12 +4,9 @@
  */
 
 import type { Puzzle } from '../types';
-import { getDailySessions, setDailySessions } from '../storage';
-import {
-  DAILY_FALLBACK_MIN_SOLUTIONS,
-  DAILY_MAX_SOLUTIONS,
-  DAILY_MIN_SOLUTIONS,
-} from './puzzleRanges';
+import { openDatabase, setDailySessions } from '../storage';
+import { SPANISH_CALENDAR_START, findSavedDailyPuzzle, getDailyKey, getDailyPuzzleForDate, getLegacyDailyPuzzleForDate } from './dailyPuzzle';
+export { getDailyKey, getDailyPuzzleForDate } from './dailyPuzzle';
 
 export interface DailySession {
   dateKey: string; // "YYYY-MM-DD"
@@ -24,115 +21,40 @@ let sessionsCache: Record<string, DailySession> | null = null;
  * Precarga las sesiones diarias desde IndexedDB
  */
 export async function preloadDailySessions(): Promise<void> {
-  try {
-    const sessions = await getDailySessions();
-    sessionsCache = sessions || {};
-  } catch (error) {
-    console.error('[DailySession] Error al precargar sesiones:', error);
-    sessionsCache = {};
+  const db = await openDatabase();
+  const tx = db.transaction(['kv', 'progress_daily'], 'readonly');
+  const progress = tx.objectStore('progress_daily');
+  const [entry, keys] = await Promise.all([
+    tx.objectStore('kv').get('dailySessions'),
+    progress.getAllKeys(),
+  ]);
+  const sessions = (entry?.value ?? {}) as Record<string, DailySession>;
+
+  // Old exports could contain dated progress without the optional session map.
+  // Read only unpinned records affected by the new calendar, preferring the language-specific key.
+  const missing = keys.filter(key => {
+    if (typeof key !== 'string') return false;
+    const date = key.replace(/^es-/, '');
+    return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= SPANISH_CALENDAR_START && !sessions[getSessionKey('es', date)];
+  });
+  const records = await Promise.all(missing.map(key => progress.get(key)));
+  await tx.done;
+  if (records.length) {
+    const puzzles = (await import('../data/puzzles.json')).default as Puzzle[];
+    for (const record of records) {
+      if (!record) continue;
+      const dateKey = record.date.replace(/^es-/, '');
+      const puzzleId = record.puzzleId ?? getLegacyDailyPuzzleForDate(dateKey, puzzles).id;
+      sessions[getSessionKey('es', dateKey)] = {
+        dateKey, puzzleId, progressId: record.progressId ?? `daily-${record.date}`,
+      };
+    }
   }
+  sessionsCache = sessions;
 }
 
 function getSessionKey(language: 'es', dateKey: string): string {
   return `${language}-${dateKey}`;
-}
-
-function getDailyPool(puzzles: Puzzle[]): Puzzle[] {
-  const dailyPuzzles = puzzles.filter((puzzle) => puzzle.mode === 'daily');
-  return dailyPuzzles.length > 0 ? dailyPuzzles : puzzles;
-}
-
-function getSelectableDailyPool(puzzles: Puzzle[]): Puzzle[] {
-  const dailyPool = getDailyPool(puzzles);
-
-  const optimalPuzzles = dailyPool.filter((puzzle) => {
-    const count = puzzle.solutionCount;
-    return count !== undefined && count >= DAILY_MIN_SOLUTIONS && count <= DAILY_MAX_SOLUTIONS;
-  });
-
-  if (optimalPuzzles.length > 0) {
-    return optimalPuzzles;
-  }
-
-  const fallbackPuzzles = dailyPool.filter((puzzle) => {
-    const count = puzzle.solutionCount;
-    return count !== undefined && count >= DAILY_FALLBACK_MIN_SOLUTIONS;
-  });
-
-  if (fallbackPuzzles.length > 0) {
-    return fallbackPuzzles;
-  }
-
-  return dailyPool;
-}
-
-/**
- * Obtiene la fecha actual en formato YYYY-MM-DD (hora local)
- */
-export function getDailyKey(date: Date = new Date()): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-/**
- * Convierte una fecha YYYY-MM-DD a indice de dia (UTC) para rotacion estable
- */
-function getDayIndex(dateKey: string): number {
-  const [year, month, day] = dateKey.split('-').map(Number);
-  const utc = Date.UTC(year, month - 1, day);
-  return Math.floor(utc / 86400000);
-}
-
-/**
- * Selecciona el puzzle del día para una fecha específica.
- * Filtra puzzles por rango objetivo de soluciones 120-350.
- */
-export function getDailyPuzzleForDate(dateKey: string, puzzles: Puzzle[]): Puzzle {
-  const dailyPool = getDailyPool(puzzles);
-  const selectablePool = getSelectableDailyPool(puzzles);
-
-  if (dailyPool.length === 0) {
-    throw new Error('No hay puzzles disponibles');
-  }
-  
-  const dayIndex = getDayIndex(dateKey);
-
-  if (import.meta.env.DEV && selectablePool.length !== dailyPool.length) {
-    console.warn(
-      `[DailyPuzzle] Pool diario filtrado para ${dateKey}. ` +
-      `Usando ${selectablePool.length}/${dailyPool.length} puzzles aptos segun solutionCount.`
-    );
-  }
-
-  if (selectablePool.length > 0) {
-    if (import.meta.env.DEV) {
-      const hasOptimalPool = selectablePool.some((puzzle) => {
-        const count = puzzle.solutionCount;
-        return count !== undefined && count >= DAILY_MIN_SOLUTIONS && count <= DAILY_MAX_SOLUTIONS;
-      });
-
-      if (!hasOptimalPool) {
-        console.warn(
-          `[DailyPuzzle] No hay puzzles en rango objetivo (${DAILY_MIN_SOLUTIONS}-${DAILY_MAX_SOLUTIONS}) para ${dateKey}. ` +
-          `Usando fallback >=${DAILY_FALLBACK_MIN_SOLUTIONS}. Puzzles disponibles: ${selectablePool.length}`
-        );
-      }
-    }
-    const index = dayIndex % selectablePool.length;
-    return selectablePool[index];
-  }
-  
-  // FALLBACK 2: Cualquier puzzle (último recurso)
-  if (import.meta.env.DEV) {
-    console.warn(
-      `[DailyPuzzle] No hay puzzles en rangos óptimos para ${dateKey}. ` +
-      `Usando cualquier puzzle disponible.`
-    );
-  }
-  const index = dayIndex % dailyPool.length;
-  return dailyPool[index];
 }
 
 /**
@@ -141,12 +63,11 @@ export function getDailyPuzzleForDate(dateKey: string, puzzles: Puzzle[]): Puzzl
 export function getDailySession(dateKey: string, puzzles: Puzzle[], language: 'es' = 'es'): DailySession {
   const sessions = loadAllDailySessions();
   const sessionKey = getSessionKey(language, dateKey);
-  const allDailyPuzzles = getDailyPool(puzzles);
   
   // Si ya existe sesión para este día, retornarla
   if (sessions[sessionKey]) {
     const existingSession = sessions[sessionKey];
-    const storedPuzzle = allDailyPuzzles.find((puzzle) => puzzle.id === existingSession.puzzleId);
+    const storedPuzzle = findSavedDailyPuzzle(existingSession.puzzleId, puzzles);
     const fallbackPuzzle = storedPuzzle || getDailyPuzzleForDate(dateKey, puzzles);
     const normalizedSession: DailySession = {
       dateKey,
@@ -186,8 +107,7 @@ export function getDailySession(dateKey: string, puzzles: Puzzle[], language: 'e
  * Prioriza el puzzleId guardado para mantener consistencia historica.
  */
 export function getPuzzleForDailySession(session: Pick<DailySession, 'dateKey' | 'puzzleId'>, puzzles: Puzzle[]): Puzzle {
-  const allDailyPuzzles = getDailyPool(puzzles);
-  const storedPuzzle = allDailyPuzzles.find((puzzle) => puzzle.id === session.puzzleId);
+  const storedPuzzle = findSavedDailyPuzzle(session.puzzleId, puzzles);
   if (storedPuzzle) {
     return storedPuzzle;
   }
@@ -200,6 +120,12 @@ export function getPuzzleForDailySession(session: Pick<DailySession, 'dateKey' |
   }
 
   return getDailyPuzzleForDate(session.dateKey, puzzles);
+}
+
+export function getTodayDailyPuzzle(puzzles: Puzzle[]): Puzzle {
+  const date = getDailyKey();
+  const session = loadAllDailySessions()[getSessionKey('es', date)];
+  return session ? getPuzzleForDailySession(session, puzzles) : getDailyPuzzleForDate(date, puzzles);
 }
 
 /**

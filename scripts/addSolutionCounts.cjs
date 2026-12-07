@@ -8,7 +8,7 @@ const path = require('path');
 
 // Cargar puzzles
 const puzzlesPath = path.join(__dirname, '../src/data/puzzles.json');
-const wordlistPath = path.join(__dirname, '../public/wordlist.txt');
+const wordlistPath = path.join(__dirname, '../data/legacy-es/wordlist.txt');
 
 const puzzles = JSON.parse(fs.readFileSync(puzzlesPath, 'utf-8'));
 const wordlist = fs.readFileSync(wordlistPath, 'utf-8')

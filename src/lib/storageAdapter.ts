@@ -108,7 +108,7 @@ export function loadPuzzleProgress(puzzleId: string): PuzzleProgress | null {
  * Guarda el progreso de un puzzle (clásico o diario) - SYNC
  * Actualiza cache y encola escritura async
  */
-export function savePuzzleProgress(puzzleId: string, progress: PuzzleProgress): void {
+export function savePuzzleProgress(puzzleId: string, progress: PuzzleProgress, dailyBoardId?: string): void {
   // Actualizar cache inmediatamente
   progressCache.set(puzzleId, progress);
   
@@ -126,6 +126,7 @@ export function savePuzzleProgress(puzzleId: string, progress: PuzzleProgress): 
             completed: false,
             lastPlayedAt: new Date(progress.lastPlayedAt).getTime(),
             progressId: puzzleId,
+            puzzleId: dailyBoardId,
           };
           await setDailyProgress(daily);
           return;
@@ -137,6 +138,7 @@ export function savePuzzleProgress(puzzleId: string, progress: PuzzleProgress): 
             completed: false,
             lastPlayedAt: new Date(progress.lastPlayedAt).getTime(),
             progressId: puzzleId,
+            puzzleId: dailyBoardId,
           };
           await setDailyProgress(daily);
           return;

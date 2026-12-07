@@ -1,10 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import HeptagramBoardSvg, { type HeptagramBoardHandle } from './HeptagramBoardSvg';
 import WordInput from './WordInput';
+import WordToolIcon from './icons/WordToolIcon';
+import GameMark from './icons/GameMark';
+import MenuHeader from './MenuHeader';
+import useGameDialog from './useGameDialog';
 import FoundWordsList from './FoundWordsList';
 import PageContainer from './layout/PageContainer';
-import TopBar from './TopBar';
-import BackChevronIcon from './icons/BackChevronIcon';
+import InitialLoadingScreen from './InitialLoadingScreen';
 import UnifiedFeedback from './UnifiedFeedback';
 import type { ValidationResult, ExoticsRunState } from '../types';
 import { normalizeWord } from '../lib/normalizeWord';
@@ -48,6 +51,7 @@ function shuffleArray(array: string[], seed: number): string[] {
 
 export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
   const { t } = useLanguage();
+  const { ask, notice, dialog } = useGameDialog();
   const [runState, setRunState] = useState<ExoticsRunState | null>(() => loadExoticsRun());
   const [message, setMessage] = useState<string>('');
   const [messageTone, setMessageTone] = useState<FeedbackTone>('neutral');
@@ -135,18 +139,6 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
   }
   // ============================================
 
-  // Validar que exista una run activa al entrar
-  useEffect(() => {
-    if (!runState) {
-      alert(t('exotic.no_active_run_returning'));
-      onBack();
-      return;
-    }
-
-    if (import.meta.env.DEV) {
-      console.log('[ExoticsPlay] Run cargada:', runState.runId);
-    }
-  }, [runState, onBack, t]);
 
   // Calcular soluciones cuando cambia el run state o las letras extra (con caché)
   useEffect(() => {
@@ -182,7 +174,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
         allOuterLetters,
         dictionary,
         3,
-        false
+        runState.lexicon === 'es1'
       );
       
       // Guardar en caché
@@ -429,9 +421,9 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       ? ((foundWordsValid.length / puzzleSolutions.length) * 100).toFixed(1)
       : '0.0';
     
-    const confirmMsg = `¿Cambiar a un nuevo heptagrama? (GRATIS)\n\nProgreso actual: ${foundWordsValid.length}/${puzzleSolutions.length} palabras (${progressPercent}%)\n\n✓ Se MANTENDRÁN tus ${runState.scorePoints} P y ${runState.xpEarned} XP\n✓ Se REINICIARÁ el contador de palabras\n✓ Bonus de hitos se podrán obtener de nuevo`;
+    const confirmMsg = `Has encontrado ${foundWordsValid.length} de ${puzzleSolutions.length} palabras (${progressPercent}%).\n\nConservarás tus ${runState.scorePoints} P y ${runState.xpEarned} XP. El contador de palabras volverá a cero y podrás conseguir de nuevo los bonus por hitos.`;
     
-    if (!confirm(confirmMsg)) return;
+    if (!await ask({ title: '¿Cambiar de heptagrama?', message: confirmMsg, action: 'Cambiar gratis' })) return;
     
     setIsGeneratingNewPuzzle(true);
     setGenerationProgress({ attempts: 0, lastCount: 0 });
@@ -445,7 +437,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       );
       
       if (!newPuzzle) {
-        alert('No se pudo generar un nuevo puzzle. Intenta de nuevo.');
+        notice(t('exotic.alert_generate_invalid'));
         setIsGeneratingNewPuzzle(false);
         return;
       }
@@ -482,7 +474,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       }
     } catch (error) {
       console.error('[ExoticsPlay] Error al generar nuevo puzzle:', error);
-      alert('Error al generar puzzle.');
+      notice(t('exotic.alert_generate_error'));
       setIsGeneratingNewPuzzle(false);
     }
   };
@@ -530,7 +522,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
     saveExoticsRun(updated);
     setShowAbilitiesPanel(false);
     
-    setMessage('💡 Pista de longitud desbloqueada!');
+    setMessage('Pista de longitud desbloqueada.');
     scheduleTimeout(() => setMessage(''), 3000);
     
     if (import.meta.env.DEV) {
@@ -574,7 +566,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
     // Elegir letra nueva aleatoria DIFERENTE
     const availableForSwap = available.filter(l => l !== oldLetter.toLowerCase());
     if (availableForSwap.length === 0) {
-      alert(t('exotic.no_letters_to_swap'));
+      notice(t('exotic.no_letters_to_swap'));
       setAbilityFlow({ type: null, selectedOuterIndex: null });
       return;
     }
@@ -610,7 +602,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       console.log('[ExoticsPlay] Nuevo outer:', newOuter);
     }
     
-    setMessage(`🔄 Letra cambiada: ${oldLetter.toUpperCase()} → ${newLetter.toUpperCase()}`);
+    setMessage(`Letra cambiada: ${oldLetter.toUpperCase()} → ${newLetter.toUpperCase()}`);
     scheduleTimeout(() => setMessage(''), 3000);
   };
 
@@ -664,7 +656,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       console.log('[ExoticsPlay] Nuevo outer:', newOuter);
     }
     
-    setMessage(`🔄 Letra cambiada: ${oldLetter.toUpperCase()} → ${newLetter.toUpperCase()}`);
+    setMessage(`Letra cambiada: ${oldLetter.toUpperCase()} → ${newLetter.toUpperCase()}`);
     scheduleTimeout(() => setMessage(''), 3000);
   };
 
@@ -674,7 +666,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
     
     const available = getAvailableLetters();
     if (available.length === 0) {
-      alert(t('exotic.no_letters_to_buy'));
+      notice(t('exotic.no_letters_to_buy'));
       return;
     }
     
@@ -698,7 +690,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       console.log('[ExoticsPlay] foundWordsAll mantenido:', runState.foundWordsAll.length);
     }
     
-    setMessage(`✨ Letra extra añadida: ${newLetter.toUpperCase()}`);
+    setMessage(`Letra extra añadida: ${newLetter.toUpperCase()}`);
     scheduleTimeout(() => setMessage(''), 3000);
   };
 
@@ -733,7 +725,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       console.log('[ExoticsPlay] foundWordsAll mantenido:', runState.foundWordsAll.length);
     }
     
-    setMessage(`✨ Letra extra añadida: ${letter.toUpperCase()}`);
+    setMessage(`Letra extra añadida: ${letter.toUpperCase()}`);
     scheduleTimeout(() => setMessage(''), 3000);
   };
 
@@ -753,7 +745,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
     saveExoticsRun(updated);
     setShowAbilitiesPanel(false);
     
-    setMessage('🔄 Letras mezcladas!');
+    setMessage('Letras mezcladas.');
     scheduleTimeout(() => setMessage(''), 2000);
     
     if (import.meta.env.DEV) {
@@ -789,12 +781,12 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       : 0;
     
     if (progressPercent >= 0.5) {
-      alert(t('exotic.buy_new_before_50'));
+      notice(t('exotic.buy_new_before_50'));
       return;
     }
     
-    const confirmMsg = `¿Generar nuevo heptagrama por 350 P?\n\nSe reiniciarán las palabras encontradas pero mantendrás tus puntos y XP.`;
-    if (!confirm(confirmMsg)) return;
+    const confirmMsg = 'El contador de palabras volverá a cero. Conservarás la experiencia y los puntos que queden tras la compra.';
+    if (!await ask({ title: '¿Comprar otro heptagrama?', message: confirmMsg, action: 'Comprar por 350 P' })) return;
     
     // Cobrar primero
     const updatedWithCost = { ...runState, scorePoints: runState.scorePoints - 350 };
@@ -813,7 +805,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       );
       
       if (!newPuzzle) {
-        alert(t('exotic.refund_generate_failed'));
+        notice(t('exotic.refund_generate_failed'));
         const refunded = { ...updatedWithCost, scorePoints: updatedWithCost.scorePoints + 350 };
         setRunState(refunded);
         saveExoticsRun(refunded);
@@ -855,7 +847,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       scheduleTimeout(() => setMessage(''), 4000);
     } catch (error) {
       console.error('[ExoticsPlay] Error al generar puzzle:', error);
-      alert(t('exotic.refund_error'));
+      notice(t('exotic.refund_error'));
       const refunded = { ...updatedWithCost, scorePoints: updatedWithCost.scorePoints + 350 };
       setRunState(refunded);
       saveExoticsRun(refunded);
@@ -980,35 +972,24 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
     saveExoticsRun(updatedRun);
     setClickedWord('');
     
-    // Mensaje de feedback
-    let feedbackMessage = '';
-    const doubleIndicator = hasDoublePoints ? ' ⚡x2' : '';
-    
-    if (bonus50Percent > 0) {
-      feedbackMessage = `🎯 ¡50% COMPLETADO! +${bonus50Percent} P (GRATIS disponible)`;
-    } else if (milestoneBonus > 0) {
-      feedbackMessage = `🎉 ¡${validWordCount} PALABRAS! +${milestoneBonus} P`;
-    } else if (isSH) {
-      feedbackMessage = `¡SuperHepta! 🌟 +${wordPoints} P${doubleIndicator}`;
-    } else {
-      feedbackMessage = `¡Bien! +${wordPoints} P${doubleIndicator}`;
-    }
-    
-    // Agregar contador de doble puntos restantes
-    if (newDoublePoints > 0) {
-      feedbackMessage += ` (⚡${newDoublePoints} restantes)`;
-    }
+    const details: string[] = [];
+    if (isSH) details.push(t('feedback.superhepta'));
+    if (hasDoublePoints) details.push(`Puntos dobles · ${newDoublePoints} restantes`);
+    if (milestoneBonus) details.push(`${validWordCount} palabras (+${milestoneBonus} P)`);
+    if (bonus50Percent) details.push(`50 % completado (+${bonus50Percent} P). Cambio gratis disponible.`);
 
     const successIntent = buildSuccessFeedbackIntent(isSH ? 'superhepta' : 'correct');
+    successIntent.bannerText = normalized.toUpperCase();
+    successIntent.reward = `+${newScore - runState.scorePoints} P`;
     triggerFeedback(successIntent, { soundEnabled: playerState.settings.soundEnabled });
     showTimedMessage(
-      feedbackMessage,
+      details.join(' · '),
       successIntent.detailTone,
       bonus50Percent > 0 ? 6000 : (milestoneBonus > 0 ? 5000 : 3000)
     );
   };
 
-  const handleEndRun = () => {
+  const handleEndRun = async () => {
     if (!runState) return;
     
     const foundWordsValid = getFoundWordsValid();
@@ -1016,9 +997,11 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       ? (foundWordsValid.length / puzzleSolutions.length) * 100 
       : 0;
     
-    const confirmMsg = `¿Terminar esta run?\n\nPuntos: ${runState.scorePoints} P\nXP acumulada: ${runState.xpEarned}\nPalabras válidas: ${foundWordsValid.length}/${puzzleSolutions.length} (${progressPercent.toFixed(1)}%)\n\nEl XP se sumará a tu nivel global.`;
+    const confirmMsg = t('exotic.confirm_end_run')
+      .replace('{0}', String(runState.scorePoints)).replace('{1}', String(runState.xpEarned))
+      .replace('{2}', `${foundWordsValid.length}/${puzzleSolutions.length} (${progressPercent.toFixed(1)}% válidas)`);
     
-    if (confirm(confirmMsg)) {
+    if (await ask({ title: '¿Terminar la partida?', message: confirmMsg, action: t('exotic.end_run') })) {
       // Sumar XP al playerState global
       const playerState = loadPlayerState();
       const oldXP = playerState.xpTotal;
@@ -1048,23 +1031,9 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
 
   if (!runState) {
     return (
-      <PageContainer>
-        <TopBar 
-          onThemeClick={() => {}} 
-          onSettingsClick={() => {}}
-          title={t('home.exotic_title')}
-          showThemeButton={false}
-          showSettingsButton={false}
-          leftButton={
-            <button className="top-bar-btn top-bar-btn-left" onClick={onBack} aria-label={t('common.back')} title={t('common.back')}>
-              <BackChevronIcon />
-            </button>
-          }
-        />
-        <header className="header">
-            <h1>{t('common.loading')}</h1>
-        </header>
-      </PageContainer>
+      <InitialLoadingScreen error message="No hay una partida exótica en curso.">
+        <button onClick={onBack}>Volver a Exóticos</button>
+      </InitialLoadingScreen>
     );
   }
 
@@ -1082,19 +1051,8 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
   }
 
   return (
-    <PageContainer wide>
-      <TopBar 
-        onThemeClick={() => {}} 
-        onSettingsClick={() => {}}
-        title={t('home.exotic_title')}
-        showThemeButton={false}
-        showSettingsButton={false}
-        leftButton={
-          <button className="top-bar-btn top-bar-btn-left" onClick={onBack} aria-label={t('common.back')} title={t('common.back')}>
-            <BackChevronIcon />
-          </button>
-        }
-      />
+    <PageContainer className="play-page play-exotic">
+      <MenuHeader mode="exotic" title={t('home.exotic_title')} onBack={onBack} />
       
       <div className="game-layout exotics-layout">
         {/* Panel central: Tablero y controles */}
@@ -1115,16 +1073,17 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
           })()}
 
           <div className="board-header">
-            <div className="board-points">
-              <span className="points-icon">⭐</span>
+            <div className={`board-points${successAnimation ? ' points-earned' : ''}`}>
+              <GameMark kind="points" />
               <span className="points-value">{runState.scorePoints}</span>
+              <span className="points-unit">P</span>
             </div>
             <button 
               className="btn-abilities-header"
               onClick={() => setShowAbilitiesPanel(true)}
               title={t('exotic.abilities_title')}
             >
-              ⚡
+              <GameMark kind="nib" /> {t('exotic.abilities_title')}
             </button>
           </div>
 
@@ -1138,13 +1097,10 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
               onShuffleOuter={() => setShuffleSeed(prev => prev + 1)}
               successAnimation={successAnimation}
               extraLetterIndices={extraLetterIndices}
-            />
+            >
+              <UnifiedFeedback signal={banner} onAnimationEnd={dismissBanner} hint="Incluye siempre la letra central." />
+            </HeptagramBoardSvg>
           </div>
-
-          <UnifiedFeedback 
-            signal={banner}
-            onAnimationEnd={dismissBanner}
-          />
 
           <WordInput
             clickedWord={clickedWord}
@@ -1186,9 +1142,10 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
           {runState.statsUnlocked.lengthHint && (
             <div className="length-hints-panel">
               <div className="hint-panel-header">
-                <h4>💡 Pistas de Longitud</h4>
+                <h4>Pistas de longitud</h4>
                 <button 
-                  className="btn-toggle-hint" 
+                  className="btn-toggle-hint"
+                  aria-label="Pistas de longitud" aria-expanded={runState.uiState.lengthHintExpanded}
                   onClick={() => {
                     const updated = {
                       ...runState,
@@ -1198,7 +1155,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
                     saveExoticsRun(updated);
                   }}
                 >
-                  {runState.uiState.lengthHintExpanded ? '▼' : '▶'}
+                  <span aria-hidden="true">{runState.uiState.lengthHintExpanded ? '−' : '+'}</span>
                 </button>
               </div>
               {runState.uiState.lengthHintExpanded && (() => {
@@ -1229,9 +1186,10 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
           {runState.statsUnlocked.byStartLetter && (
             <div className="start-letter-panel">
               <div className="hint-panel-header">
-                <h4>🔤 Por Letra Inicial</h4>
+                <h4>Por letra inicial</h4>
                 <button 
-                  className="btn-toggle-hint" 
+                  className="btn-toggle-hint"
+                  aria-label="Por letra inicial" aria-expanded={runState.uiState.byStartLetterExpanded}
                   onClick={() => {
                     const updated = {
                       ...runState,
@@ -1241,7 +1199,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
                     saveExoticsRun(updated);
                   }}
                 >
-                  {runState.uiState.byStartLetterExpanded ? '▼' : '▶'}
+                  <span aria-hidden="true">{runState.uiState.byStartLetterExpanded ? '−' : '+'}</span>
                 </button>
               </div>
               {runState.uiState.byStartLetterExpanded && (() => {
@@ -1307,7 +1265,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
                 onClick={handleLengthHint}
                 disabled={runState.scorePoints < 40 || runState.statsUnlocked.lengthHint}
               >
-                <span className="ability-icon">💡</span>
+                <span className="ability-icon" aria-hidden="true">A…</span>
                 <span className="ability-name">
                   {runState.statsUnlocked.lengthHint ? '✓ Pista de longitud' : 'Pista de longitud'}
                 </span>
@@ -1320,7 +1278,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
                 onClick={handleUnlockByStartLetter}
                 disabled={runState.scorePoints < 120 || runState.statsUnlocked.byStartLetter}
               >
-                <span className="ability-icon">🔓</span>
+                <span className="ability-icon" aria-hidden="true">Aa</span>
                 <span className="ability-name">
                   {runState.statsUnlocked.byStartLetter ? '✓ Por letra inicial' : 'Desbloquear por inicial'}
                 </span>
@@ -1333,7 +1291,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
                 onClick={handleSwapLetterRandom}
                 disabled={runState.scorePoints < 160}
               >
-                <span className="ability-icon">🔄</span>
+                <span className="ability-icon" aria-hidden="true">A↻</span>
                 <span className="ability-name">Cambiar letra (aleatoria)</span>
                 <span className="ability-cost">160 P</span>
               </button>
@@ -1344,7 +1302,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
                 onClick={handleSwapLetterConcrete}
                 disabled={runState.scorePoints < 320}
               >
-                <span className="ability-icon">🎯</span>
+                <span className="ability-icon" aria-hidden="true">A⇄</span>
                 <span className="ability-name">Cambiar letra (elegir)</span>
                 <span className="ability-cost">320 P</span>
               </button>
@@ -1355,7 +1313,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
                 onClick={handleBuyLetterRandom}
                 disabled={runState.scorePoints < 450}
               >
-                <span className="ability-icon">✨</span>
+                <span className="ability-icon" aria-hidden="true">+?</span>
                 <span className="ability-name">Letra extra (aleatoria)</span>
                 <span className="ability-cost">450 P</span>
               </button>
@@ -1366,7 +1324,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
                 onClick={handleBuyLetterConcrete}
                 disabled={runState.scorePoints < 900}
               >
-                <span className="ability-icon">🌟</span>
+                <span className="ability-icon" aria-hidden="true">+A</span>
                 <span className="ability-name">Letra extra (elegir)</span>
                 <span className="ability-cost">900 P</span>
               </button>
@@ -1377,7 +1335,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
                 onClick={handleShuffleLetters}
                 disabled={runState.scorePoints < 10}
               >
-                <span className="ability-icon">🔄</span>
+                <span className="ability-icon" aria-hidden="true"><WordToolIcon tool="shuffle" /></span>
                 <span className="ability-name">Mezclar letras (aleatorio)</span>
                 <span className="ability-cost">10 P</span>
               </button>
@@ -1388,9 +1346,9 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
                 onClick={handleDoublePointsBoost}
                 disabled={runState.scorePoints < 240 || runState.doublePointsRemaining > 0}
               >
-                <span className="ability-icon">⚡</span>
+                <span className="ability-icon" aria-hidden="true">×2</span>
                 <span className="ability-name">
-                  {runState.doublePointsRemaining > 0 ? `⚡ Activo (${runState.doublePointsRemaining})` : 'Doble P x10 palabras'}
+                  {runState.doublePointsRemaining > 0 ? `Activo (${runState.doublePointsRemaining})` : 'Puntos dobles · 10 palabras'}
                 </span>
                 <span className="ability-cost">240 P</span>
               </button>
@@ -1401,7 +1359,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
                   className="ability-btn"
                   onClick={handleChangePuzzleFree}
                 >
-                  <span className="ability-icon">🆓</span>
+                  <span className="ability-icon" aria-hidden="true">✧</span>
                   <span className="ability-name">Nuevo heptagrama (gratis)</span>
                   <span className="ability-cost">0 P</span>
                 </button>
@@ -1411,7 +1369,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
                   onClick={handleBuyNewPuzzle}
                   disabled={runState.scorePoints < 350}
                 >
-                  <span className="ability-icon">🔮</span>
+                  <span className="ability-icon" aria-hidden="true">✧</span>
                   <span className="ability-name">Nuevo heptagrama</span>
                   <span className="ability-cost">350 P</span>
                 </button>
@@ -1429,7 +1387,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       {abilityFlow.type && (
         <div className="modal-overlay" onClick={() => setAbilityFlow({ type: null, selectedOuterIndex: null })}>
           <div className="letter-change-panel" onClick={(e) => e.stopPropagation()}>
-            <h2>🔄 Cambiar Letra</h2>
+            <h2>Cambiar letra</h2>
             <p className="selector-instruction">
               {abilityFlow.selectedOuterIndex === null 
                 ? t('exotic.select_outer_to_change')
@@ -1439,18 +1397,19 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
             {/* Mini tablero para selección */}
             <div className="mini-board-container">
               <div className="mini-board">
-                <div 
+                <button
                   className="mini-center-letter"
                   onClick={() => setMessage(t('exotic.center_cannot_change'))}
-                  style={{ cursor: 'not-allowed', opacity: 0.5 }}
+                  aria-label={t('exotic.center_cannot_change')}
                 >
                   {runState.puzzle.center.toUpperCase()}
-                </div>
+                </button>
                 <div className="mini-outer-letters">
                   {runState.puzzle.outer.map((letter, idx) => (
                     <button
                       key={idx}
                       className={`mini-outer-letter ${abilityFlow.selectedOuterIndex === idx ? 'selected' : ''}`}
+                      aria-pressed={abilityFlow.selectedOuterIndex === idx}
                       onClick={() => setAbilityFlow({ ...abilityFlow, selectedOuterIndex: idx })}
                     >
                       {letter.toUpperCase()}
@@ -1493,7 +1452,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       {showLetterSelector && letterSelectorMode && (
         <div className="modal-overlay" onClick={() => setShowLetterSelector(false)}>
           <div className="letter-selector-panel" onClick={(e) => e.stopPropagation()}>
-            <h2>🔤 Selecciona una letra</h2>
+            <h2>Selecciona una letra</h2>
             <p className="selector-cost">
               {t('exotic.cost')}: {letterSelectorMode === 'swap' ? t('exotic.cost_320') : t('exotic.cost_900')}
             </p>
@@ -1522,6 +1481,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
           </div>
         </div>
       )}
+      {dialog}
     </PageContainer>
   );
 }

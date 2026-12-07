@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { PuzzleProgress } from '../types';
-import { EVENT_PUZZLES, getEventProgressId, getEventPuzzleAvailability, getEventSolutionCount, type EventPuzzle } from '../lib/specialPuzzles';
+import { EVENT_PUZZLES, getActiveEventPuzzles, getEventProgressId, getEventPuzzleAvailability, getEventSolutionCount, getNextEvent, type EventPuzzle, type EventPuzzleAvailability } from '../lib/specialPuzzles';
 import { loadPuzzleProgress, preloadPuzzleProgress } from '../lib/storageAdapter';
+import MenuHeader from './MenuHeader';
+import { EventIllustration } from './MenuIllustration';
 import PageContainer from './layout/PageContainer';
-import TopBar from './TopBar';
-import BackChevronIcon from './icons/BackChevronIcon';
 import { useLanguage } from '../contexts/useLanguage';
 
 interface EventsScreenProps {
@@ -14,11 +14,13 @@ interface EventsScreenProps {
 
 interface EventWithProgress extends EventPuzzle {
   progress: PuzzleProgress | null;
+  availability: EventPuzzleAvailability;
 }
 
 export default function EventsScreen({ onBack, onSelectEvent }: EventsScreenProps) {
   const { t } = useLanguage();
   const [events, setEvents] = useState<EventWithProgress[]>([]);
+  const upcoming = getActiveEventPuzzles().length === 0 ? getNextEvent() : undefined;
 
   useEffect(() => {
     let isCancelled = false;
@@ -35,9 +37,11 @@ export default function EventsScreen({ onBack, onSelectEvent }: EventsScreenProp
           return {
             ...event,
             progress,
+            availability: getEventPuzzleAvailability(event, progress),
           };
         })
-        .filter((event) => getEventPuzzleAvailability(event, event.progress).visibleInEvents));
+        .filter((event) => event.availability.visibleInEvents)
+        .sort((a, b) => Number(b.availability.active) - Number(a.availability.active)));
     }
 
     loadEventsProgress().catch((error) => {
@@ -50,27 +54,26 @@ export default function EventsScreen({ onBack, onSelectEvent }: EventsScreenProp
   }, []);
 
   return (
-    <PageContainer>
-      <TopBar
-        onThemeClick={() => {}}
-        onSettingsClick={() => {}}
-        title={t('events.title')}
-        showThemeButton={false}
-        showSettingsButton={false}
-        leftButton={
-          <button className="top-bar-btn top-bar-btn-left" onClick={onBack} aria-label={t('common.back')} title={t('common.back')}>
-            <BackChevronIcon />
-          </button>
-        }
-      />
+    <PageContainer className="menu-page events-menu">
+      <MenuHeader mode="events" title={t('events.title')} onBack={onBack} />
 
       <div className="events-content">
+        {upcoming && (
+          <section className={`upcoming-event upcoming-${upcoming.event.theme}`}>
+            <EventIllustration theme={upcoming.event.theme} />
+            <div className="upcoming-copy">
+              <span>Próximo evento</span>
+              <h2>{upcoming.event.title}</h2>
+              <p>Desde el <time dateTime={upcoming.start}>{new Date(`${upcoming.start}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}</time></p>
+            </div>
+          </section>
+        )}
         {events.length === 0 ? (
-          <p className="events-empty">{t('events.empty')}</p>
+          !upcoming && <p className="events-empty">{t('events.empty')}</p>
         ) : (
           <div className="events-list">
             {events.map((event) => {
-              const availability = getEventPuzzleAvailability(event, event.progress);
+              const { availability } = event;
               const foundCount = event.progress?.foundWords.length ?? 0;
               const solutionCount = getEventSolutionCount(event, event.progress);
               const progressPercent = solutionCount
@@ -83,6 +86,7 @@ export default function EventsScreen({ onBack, onSelectEvent }: EventsScreenProp
                   className={`event-card event-card-${event.theme} ${availability.active ? 'event-card-active' : ''}`}
                   onClick={() => onSelectEvent(event.id)}
                 >
+                  <EventIllustration theme={event.theme} />
                   <div className="event-card-header">
                     <div>
                       <h2>{event.title}</h2>

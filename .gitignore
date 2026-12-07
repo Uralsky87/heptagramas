@@ -13,6 +13,7 @@ dist-ssr
 *.local
 temp-devserver.*
 temp-puzzle-audit.json
+data/source-cache/
 
 # Editor directories and files
 .vscode/*

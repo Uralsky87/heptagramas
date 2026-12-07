@@ -2,9 +2,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import Game from '../src/components/Game';
+import DefinitionModal from '../src/components/DefinitionModal';
 import App from '../src/App';
 import { LanguageContext } from '../src/contexts/languageContextStore';
+import { LanguageProvider } from '../src/contexts/LanguageContext';
 import { loadDictionary } from '../src/lib/dictionary';
+import { getDailySession, getPuzzleForDailySession, preloadDailySessions } from '../src/lib/dailySession';
 import { clearRuntimeCaches, flushPendingWrites } from '../src/lib/storageAdapter';
 import { openDatabase } from '../src/storage/db';
 import type { Puzzle } from '../src/types';
@@ -16,14 +19,7 @@ import { solvePuzzle } from '../src/lib/solvePuzzle';
 import { APP_VERSION } from '../src/lib/appInfo';
 
 // Served only by the development test runner, in a disposable browser profile.
-// The application and IndexedDB are real; only definitions and failures are stubbed.
 const originalFetch = window.fetch.bind(window);
-let useFullDictionary = false;
-window.fetch = (input, init) => {
-  if (String(input).includes('definiciones_normalizado.txt')) return Promise.resolve(new Response('ala Parte de un ave.\nlata Recipiente.'));
-  if (!useFullDictionary && String(input).includes('wordlist_normalizado.txt')) return Promise.resolve(new Response('ala\nlata\nrata\noro\nloro\nsol\ntela\npilar'));
-  return originalFetch(input, init);
-};
 
 const A: Puzzle = { id: 'classic-test-a', title: 'Test A', center: 'a', outer: ['r', 't', 'e', 'l', 's', 'o'], mode: 'classic' };
 const B: Puzzle = { id: 'classic-test-b', title: 'Test B', center: 'o', outer: ['r', 't', 'e', 'l', 's', 'a'], mode: 'classic' };
@@ -56,7 +52,7 @@ function words() {
 }
 async function select(puzzle: Puzzle) {
   click('.btn-change-puzzle');
-  await until(() => document.querySelector('.puzzle-selector-modal'), 'Selector did not open');
+  await until(() => document.querySelector('.puzzle-selector-modal .puzzle-card'), 'Selector did not open');
   const card = Array.from(document.querySelectorAll<HTMLButtonElement>('.puzzle-card'))
     .find((button) => button.querySelector('.center-letter')?.textContent === puzzle.center.toUpperCase());
   assert(card, `Missing puzzle ${puzzle.title}`);
@@ -92,6 +88,9 @@ async function run() {
     equal(await db.getAll('progress_classic'), snapshot.classic, 'Classic records changed after a full page reload');
     equal(await db.getAll('progress_daily'), snapshot.daily, 'Daily records changed after a full page reload');
     equal(await db.getAll('kv'), snapshot.kv, 'Player/other records changed after a full page reload');
+    const { readCatalanDays } = await import('../src/lib/catalanProgress');
+    const catalan = (await readCatalanDays()).find(day => day.date === '2026-12-07');
+    equal([catalan?.boardId, catalan?.found, catalan?.xp], ['ca-v1-01', ['braç'], 10], 'Catalan board, words or XP lost after reload');
     sessionStorage.removeItem('progress-safety-reload');
     return { passed: ['All IndexedDB records survive a full page reload unchanged'] };
   }
@@ -103,7 +102,7 @@ async function run() {
 
   function mount(puzzle = A, progressId?: string, eventConfig?: EventPuzzle) {
     root.render(<StrictMode><LanguageContext.Provider value={languageContext}>
-      <Game initialPuzzle={puzzle} allPuzzles={[A, B, C]} dictionary={dictionary} mode={eventConfig ? 'special' : progressId ? 'daily' : 'classic'} dailyProgressId={progressId} eventConfig={eventConfig}
+      <Game key={progressId} initialPuzzle={puzzle} allPuzzles={[A, B, C]} dictionary={dictionary} mode={eventConfig ? 'special' : progressId ? 'daily' : 'classic'} dailyProgressId={progressId} eventConfig={eventConfig}
         onBack={() => root.render(<p>Outside game</p>)} />
     </LanguageContext.Provider></StrictMode>);
   }
@@ -125,6 +124,7 @@ async function run() {
   await select(A);
   await ready(A.title);
   await enter('lata');
+  equal(document.querySelector('.feedback-reward')?.textContent, '+4 XP', 'Word reward is missing');
   await flushPendingWrites();
   const editedA = await db.get('progress_classic', A.id);
   equal(editedA?.foundWords, ['ala', 'lata'], 'New word did not persist');
@@ -230,6 +230,33 @@ async function run() {
   equal(await db.get('progress_daily', 'es-2026-10-24'), undefined, 'Opening migrated the daily record');
   equal((await db.get('kv', 'unrelated'))?.value, { untouched: true }, 'Unrelated data changed');
   passed.push('Legacy daily progress and unrelated records remain intact');
+
+  const catalog = (await import('../src/data/puzzles.json')).default as Puzzle[];
+  const pinned = { dateKey: '2027-01-01', puzzleId: 'daily-148', progressId: 'daily-es-2027-01-01' };
+  const pinnedRecord = { key: 'dailySessions', value: { 'es-2027-01-01': pinned }, updatedAt: 123 };
+  await db.put('kv', pinnedRecord);
+  const oldSave = { ...legacyDaily, date: 'es-2027-01-01', foundWords: ['liga'] };
+  const archiveSave = { ...legacyDaily, date: '2027-01-14', foundWords: ['casa'] };
+  const revisedSave = { ...legacyDaily, date: 'es-2027-01-25', puzzleId: 'daily-172-v2' };
+  for (const record of [oldSave, archiveSave, revisedSave]) await db.put('progress_daily', record);
+  await preloadDailySessions();
+  const existing = getDailySession(pinned.dateKey, catalog);
+  equal(existing, pinned, 'Updating after the cutoff replaced the pinned daily');
+  const existingBoard = getPuzzleForDailySession(existing, catalog);
+  mount(existingBoard, existing.progressId);
+  await ready(existingBoard.title);
+  equal(words(), oldSave.foundWords, 'Updating after the cutoff lost the saved words');
+  const archive = getDailySession('2027-01-14', catalog);
+  equal([archive.puzzleId, archive.progressId], ['daily-161', 'daily-2027-01-14'], 'A legacy backup was assigned the revised board');
+  equal(getDailySession('2027-01-25', catalog).puzzleId, revisedSave.puzzleId, 'A revised board was lost during recovery');
+  equal(await db.get('kv', 'dailySessions'), pinnedRecord, 'Looking up old progress rewrote the session map');
+  for (const record of [oldSave, archiveSave, revisedSave]) {
+    equal(await db.get('progress_daily', record.date), record, 'Opening a historical date changed its progress');
+  }
+  const fresh = getDailySession('2027-01-27', catalog);
+  assert(fresh.puzzleId.startsWith('es1-daily-'), 'A new date did not use the new dictionary');
+  equal(getPuzzleForDailySession(fresh, catalog).id, fresh.puzzleId, 'Could not reopen the revised board');
+  passed.push('Daily calendar preserves pinned sessions and undated-version backups, and assigns revisions to new games');
 
   root.render(<p>Outside game</p>);
   await sleep();
@@ -389,7 +416,6 @@ async function run() {
     }
     passed.push('Halloween repeats October 26–November 26 with independent annual IDs');
 
-    useFullDictionary = true;
     const fullDictionary = await loadDictionary(await (await originalFetch(`${import.meta.env.BASE_URL}wordlist_normalizado.txt`)).text());
     const initialSolutions = solvePuzzle(halloween.puzzle.center, halloween.puzzle.outer, fullDictionary, 3, true);
     const expandedSolutions = solvePuzzle(halloween.puzzle.center, halloween.puzzle.outer, fullDictionary, 3, true, halloween.unlockedExtraLetter);
@@ -404,6 +430,7 @@ async function run() {
     assert(!document.querySelector('.menu-btn-special-halloween'), 'Halloween is visible before October 26');
     fixedNow = new RealDate('2026-10-26T12:00:00').getTime();
     await mountApp();
+    assert(document.querySelector('.home-menu > button')?.classList.contains('menu-btn-special-halloween'), 'The active event must be the first option on Home');
     click('.menu-btn-special-halloween');
     await until(() => document.querySelector('.special-detail-halloween .btn-play-today'), 'Halloween detail did not open');
     assert(document.querySelector<HTMLImageElement>('.halloween-artwork')?.getAttribute('src')?.endsWith('halloween-scene.svg'), 'Halloween artwork is missing');
@@ -468,6 +495,7 @@ async function run() {
     const pinnedSessions = { key: 'dailySessions', value: { 'es-2026-12-01': { dateKey: '2026-12-01', puzzleId: pinnedPuzzle.id, progressId: 'daily-es-2026-12-01' } }, updatedAt: 12345 };
     await db.put('kv', pinnedSessions);
     await mountApp();
+    assert(document.querySelector('.home-menu > button')?.classList.contains('menu-btn-daily'), 'The daily puzzle must lead Home between events');
     assert(getComputedStyle(document.querySelector('.base-page')!).fontFamily.includes('system-ui'), 'Stored body font was overridden by the new style');
     assert(getComputedStyle(document.querySelector('.top-bar-title')!).fontFamily.includes('Georgia'), 'Approved serif headings are not active');
     equal(await db.get('kv', 'playerState'), styledPlayer, 'Opening the new style rewrote player preferences');
@@ -525,6 +553,103 @@ async function run() {
       classic: await db.getAll('progress_classic'), daily: await db.getAll('progress_daily'), kv: await db.getAll('kv'),
     }, beforeNavigation, 'Version upgrade or footer settings changed saved data');
     passed.push('Upgrade from 0.7.3 preserves saved records, displays the current version and keeps footer settings accessible');
+
+    await mountApp();
+    click('.menu-btn-events');
+    await until(() => document.querySelector('.upcoming-christmas time'), 'The December invitation is missing');
+    equal(document.querySelector('time')?.dateTime, '2026-12-15', 'Christmas preview date is incorrect');
+    assert(!document.querySelector('.event-card-christmas'), 'Upcoming Christmas can already be started');
+    passed.push('Upcoming Christmas announces its opening without enabling early play');
+
+    await mountApp();
+    click('.menu-btn-classic');
+    await until(() => document.querySelector('.classic-section-card:nth-child(2)'), 'Second section unavailable');
+    click('.classic-section-card:nth-child(2)');
+    await until(() => document.querySelector('.puzzle-card:nth-child(8)'), 'Classic cards did not load');
+    const selectedCard = document.querySelector<HTMLElement>('.puzzle-card:nth-child(8)')!;
+    selectedCard.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const originalTop = selectedCard.getBoundingClientRect().top;
+    selectedCard.click();
+    await until(() => document.querySelector('.word-input'), 'Classic game did not open');
+    window.history.back();
+    await until(() => document.getElementById(selectedCard.id), 'Classic section was lost');
+    assert(Math.abs(document.getElementById(selectedCard.id)!.getBoundingClientRect().top - originalTop) < 2, 'Classic card moved on return');
+    passed.push('Back restores the selected classic section and the card position');
+
+    fixedNow = new RealDate('2026-12-07T12:00:00').getTime();
+    history.replaceState({ screen: 'home' }, '');
+    const snapshotES = async () => [await db.getAll('kv'), await db.getAll('progress_daily'), await db.getAll('progress_classic')];
+    const beforeEdition = await snapshotES();
+    root.render(<LanguageProvider><App /></LanguageProvider>);
+    await until(() => document.querySelector('.home-footer .menu-btn-settings'), 'Spanish edition did not open');
+    click('.menu-btn-settings');
+    await until(() => document.querySelector('.edition-switch'), 'No edition selector');
+    click('.edition-switch');
+    await until(() => document.querySelector('dialog[open]'), 'Missing edition confirmation');
+    click('dialog button');
+    await until(() => !document.querySelector('dialog[open]'), 'Cancel changed edition');
+    click('.edition-switch');
+    await until(() => document.querySelector('dialog[open]'), 'Missing edition confirmation');
+    click('.confirm-action');
+    await until(() => document.querySelector('.edition-opening[lang="ca"][data-turning="false"]'), 'Missing reading pause');
+    await until(() => document.querySelector('.edition-opening[data-turning="true"]'), 'Page did not turn');
+    assert(document.querySelector('.edition-content[inert] .ca-masthead'), 'Page turned before the Catalan home was ready');
+    const leaf = document.querySelector('.edition-leaf')!;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    equal(getComputedStyle(leaf).animationName, reduced ? 'edition-dissolve' : 'edition-turn', 'Wrong page animation');
+    await until(() => !document.querySelector('.edition-opening') && document.querySelector('.ca-masthead'), 'Catalan edition did not open');
+    equal(document.documentElement.lang, 'ca', 'Announcement language was not updated');
+    equal(document.querySelector('.level-text')?.textContent, 'Nivell 1', 'Spanish level leaked into Catalan');
+    click('.menu-btn-daily');
+    await until(() => document.querySelector('.ca-edition .word-input'), 'Catalan vocabulary did not load');
+    await enter('braç');
+    await until(() => document.querySelector('.ca-words li')?.textContent === 'braç', 'The Catalan edition lost the cedilla');
+    await enter('braç');
+    equal(document.querySelectorAll('.ca-words li').length, 1, 'Duplicate Catalan word was saved');
+    click('.top-bar-btn-left');
+    await until(() => document.querySelector('.ca-masthead'), 'Could not leave Catalan game');
+    equal(document.querySelector('.level-xp')?.textContent, '10 / 100 XP', 'Catalan XP incorrect');
+    click('.edition-switch');
+    await until(() => document.querySelector('dialog[open]'), 'No return confirmation');
+    click('.confirm-action');
+    await until(() => document.querySelector('.edition-opening[lang="es"][data-turning="true"]'), 'Missing return page turn');
+    assert(document.querySelector('.edition-content[inert] .home-footer'), 'Page turned before Spanish home was ready');
+    await until(() => !document.querySelector('.edition-opening') && document.querySelector('.home-footer'), 'Could not return to Spanish');
+    equal(await snapshotES(), beforeEdition, 'Switching editions wrote to Spanish saves');
+    passed.push('Edition switch, cancellation, Catalan dictionary, distinct XP and Spanish save isolation');
+    root.render(<DefinitionModal word="soy" isOpen onClose={() => {}} />);
+    await until(() => document.querySelector('.dictionary-entry h4')?.textContent === 'Verbo', 'Missing verb article');
+    click('.dictionary-entry .lemma-link');
+    await until(() => document.querySelector('.dictionary-entry h3')?.textContent === 'ser', 'Offline lemma lookup failed');
+    click('.paper-dialog-body > .lemma-link');
+    await until(() => document.querySelector('.dictionary-entry h3')?.textContent === 'soy', 'Returning to inflection failed');
+    root.render(<DefinitionModal key="papa" word="papa" isOpen onClose={() => {}} />);
+    await until(() => Array.from(document.querySelectorAll('.dictionary-entry h3')).some(h => h.textContent === 'papá'), 'Accented headword lost');
+    assert(document.querySelector('.dictionary-credit a'), 'Missing article attribution');
+    passed.push('Spanish articles preserve accents, grammatical categories, attribution and lemma navigation');
+    const oldClassic = catalog.find(board => board.id === 'classic-002')!;
+    const oldWord = solvePuzzle(oldClassic.center, oldClassic.outer, fullDictionary)[0];
+    const oldClassicSave = { ...seedA, id: oldClassic.id, foundWords: [oldWord] };
+    await db.put('progress_classic', oldClassicSave);
+    await mountApp();
+    click('.menu-btn-classic');
+    await until(() => document.querySelector('.classic-section-card'), 'Missing classics');
+    click('.classic-section-card');
+    await until(() => document.querySelector('#card-classic-002'), 'Missing legacy classic');
+    click('#card-classic-002 .btn-play');
+    await ready(oldClassic.title!);
+    equal(words(), [oldWord], 'Legacy classic word lost');
+    equal(document.querySelector('.counter')?.textContent?.trim(), '1 / ' + oldClassic.solutionCount, 'Wrong dictionary in legacy game');
+    click('.btn-change-puzzle');
+    await until(() => document.querySelector('.puzzle-selector-modal .puzzle-card'), 'Missing classic selector');
+    click('.puzzle-selector-modal .puzzle-card');
+    await ready('Clásico #001: 147 palabras');
+    await enter('rie');
+    await until(() => words().includes('rie'), 'Modern classic rejected ríe');
+    await flushPendingWrites();
+    equal((await db.get('progress_classic', 'es1-classic-001'))?.foundWords, ['rie'], 'New classic used the wrong save');
+    equal(await db.get('progress_classic', oldClassic.id), oldClassicSave, 'Changing edition rewrote the legacy classic');
+    passed.push('Classic slots resume legacy saves and switch to new games with independent dictionaries and progress');
   } finally {
     window.Date = RealDate;
     db.get = nativeGet;

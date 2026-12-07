@@ -110,7 +110,6 @@
 .special-game-theme-halloween .btn-shuffle-inline { background: #49334f; border: 1px solid #886580; border-radius: 8px; box-shadow: none; color: #f6ecd7; }
 .special-game-theme-halloween .btn-delete-letter:hover,
 .special-game-theme-halloween .btn-shuffle-inline:hover { background: #62466c; border-color: #c5a1c8; }
-.special-game-theme-halloween .btn-shuffle-inline .shuffle-icon { stroke: #e2cbe2; }
 .special-game-theme-halloween .btn-submit { background: #ed914f; color: #33243e; border: 1px solid #ffba80; border-radius: 8px; box-shadow: none; }
 .special-game-theme-halloween .btn-submit:hover { background: #ffad6d; }
 .special-game-theme-halloween .message { color: #d6c0dc; }

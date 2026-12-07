@@ -1,3 +1,4 @@
+import { solvePuzzle } from './solvePuzzle';
 import type { Puzzle } from '../types';
 import type { DictionaryData } from './dictionary';
 import { normalizeChar } from './normalizeChar';
@@ -5,55 +6,6 @@ import { isSuperHepta } from './validateWord';
 
 const FORBIDDEN_STATIC_ANYWHERE = new Set(['k', 'w']);
 const FORBIDDEN_STATIC_CENTER = new Set(['k', 'w', 'x', 'y', 'ñ', 'q']);
-
-/**
- * Genera el bitmask de letras permitidas para un puzzle
- */
-function getPuzzleMask(center: string, outer: string[]): number {
-  let mask = 0;
-  const allLetters = [center, ...outer];
-  
-  for (const letter of allLetters) {
-    const code = letter.charCodeAt(0);
-    if (code >= 97 && code <= 122) {
-      mask |= 1 << (code - 97);
-    } else if (letter === 'ñ') {
-      mask |= 1 << 26;
-    }
-  }
-  
-  return mask;
-}
-
-/**
- * Resuelve un puzzle y retorna las palabras válidas
- */
-function solvePuzzleForGenerator(
-  center: string,
-  outer: string[],
-  dictionary: DictionaryData,
-  minLen: number = 3
-): string[] {
-  const centerIndices = dictionary.byCenter.get(center);
-  if (!centerIndices) return [];
-
-  const allowedMask = getPuzzleMask(center, outer);
-  const solutions: string[] = [];
-
-  for (const idx of centerIndices) {
-    const word = dictionary.words[idx];
-    const wordLen = dictionary.lens[idx];
-    const wordMask = dictionary.masks[idx];
-
-    // Filtros rápidos
-    if (wordLen < minLen) continue;
-    if ((wordMask & ~allowedMask) !== 0) continue;
-
-    solutions.push(word);
-  }
-
-  return solutions;
-}
 
 /**
  * Verifica si un puzzle tiene al menos un SuperHepta
@@ -122,7 +74,7 @@ function isValidPuzzle(
   }
 
   // Calcular soluciones
-  const solutions = solvePuzzleForGenerator(center, outer, dictionary, 3);
+  const solutions = solvePuzzle(center, outer, dictionary, 3);
 
   // Validar rango de soluciones
   if (solutions.length < minSolutions) {
@@ -235,7 +187,7 @@ export function testPuzzle(puzzle: Puzzle, dictionary: DictionaryData, count: nu
   console.log(`Centro: ${puzzle.center.toUpperCase()}`);
   console.log(`Exteriores: ${puzzle.outer.map(l => l.toUpperCase()).join(', ')}`);
   
-  const solutions = solvePuzzleForGenerator(puzzle.center, puzzle.outer, dictionary, puzzle.minLen || 3);
+  const solutions = solvePuzzle(puzzle.center, puzzle.outer, dictionary, puzzle.minLen || 3);
   
   console.log(`\nTotal soluciones: ${solutions.length}`);
   

@@ -1,3 +1,4 @@
+import { solvePuzzle } from './solvePuzzle';
 /**
  * Función de test para puzzles desde la consola del navegador
  * 
@@ -11,57 +12,9 @@
  */
 
 import type { Puzzle } from '../types';
-import { loadDictionary } from './dictionary';
+import { getSpanishDictionary } from './spanishLexicon';
+import { spanishClassicBoards, spanishDailyBoards } from './spanishCatalog';
 import { isSuperHepta } from './validateWord';
-
-/**
- * Genera el bitmask de letras permitidas para un puzzle
- */
-function getPuzzleMask(center: string, outer: string[]): number {
-  let mask = 0;
-  const allLetters = [center, ...outer];
-  
-  for (const letter of allLetters) {
-    const code = letter.charCodeAt(0);
-    if (code >= 97 && code <= 122) {
-      mask |= 1 << (code - 97);
-    } else if (letter === 'ñ') {
-      mask |= 1 << 26;
-    }
-  }
-  
-  return mask;
-}
-
-/**
- * Resuelve un puzzle y retorna las palabras válidas
- */
-export function solvePuzzle(
-  center: string,
-  outer: string[],
-  dictionary: { words: string[], masks: number[], lens: number[], byCenter: Map<string, number[]> },
-  minLen: number = 3
-): string[] {
-  const centerIndices = dictionary.byCenter.get(center);
-  if (!centerIndices) return [];
-
-  const allowedMask = getPuzzleMask(center, outer);
-  const solutions: string[] = [];
-
-  for (const idx of centerIndices) {
-    const word = dictionary.words[idx];
-    const wordLen = dictionary.lens[idx];
-    const wordMask = dictionary.masks[idx];
-
-    // Filtros rápidos
-    if (wordLen < minLen) continue;
-    if ((wordMask & ~allowedMask) !== 0) continue;
-
-    solutions.push(word);
-  }
-
-  return solutions;
-}
 
 /**
  * Test de puzzle desde el navegador
@@ -70,7 +23,7 @@ export async function testPuzzleInBrowser(puzzleId?: string): Promise<void> {
   try {
     // Cargar puzzles
     const puzzlesModule = await import('../data/puzzles.json');
-    const puzzles = puzzlesModule.default as Puzzle[];
+    const puzzles = [...puzzlesModule.default as Puzzle[], ...spanishClassicBoards, ...spanishDailyBoards];
     
     // Seleccionar puzzle
     let puzzle: Puzzle | undefined;
@@ -94,7 +47,7 @@ export async function testPuzzleInBrowser(puzzleId?: string): Promise<void> {
     
     // Cargar diccionario
     console.log('\nCargando diccionario...');
-    const dictionary = await loadDictionary();
+    const dictionary = await getSpanishDictionary(puzzle.id.startsWith('es1-') ? 'es1' : 'legacy');
     
     // Resolver puzzle
     const solutions = solvePuzzle(

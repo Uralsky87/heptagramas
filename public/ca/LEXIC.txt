@@ -1,0 +1,17 @@
+Palabrarium · Lèxic de l'edició catalana (v1)
+
+Diccionari de Softcatalà, versió 3.0.9.
+Copyright © 2013–2025 Jaume Ortolà i col·laboradors del projecte.
+Font: https://github.com/Softcatala/catalan-dict-tools/releases/tag/v3.0.9
+Codi i dades originals: https://api.github.com/repos/Softcatala/catalan-dict-tools/tarball/v3.0.9
+Fitxer original: resultats/lt/diccionari.txt
+
+Selecció de Palabrarium, desembre de 2026. A partir de les etiquetes
+gramaticals s'han triat noms comuns, adjectius, infinitius, adverbis
+i altres mots gramaticals. S'hi admeten formes nominals flexionades.
+S'han filtrat les majúscules, les formes amb guionet o apòstrof i els
+mots de menys de tres lletres. S'han conservat la grafia i els accents.
+El resultat és una llista de formes per jugar, sense definicions.
+
+El fitxer editable mots-v1.txt es distribueix sota la GNU Lesser General
+Public License, versió 2.1 o posterior. Vegeu LGPL-2.1.txt.

@@ -1,14 +1,17 @@
-import { useEffect, useState, forwardRef, useImperativeHandle } from 'react';
+import { forwardRef, useId, useImperativeHandle, type MouseEvent, type ReactNode } from 'react';
 import type { EventPuzzleTheme } from '../lib/specialPuzzles';
+import GameMark from './icons/GameMark';
 
 interface HeptagramBoardSvgProps {
   center: string;
+  centerLabel?: string;
   outer: string[];
   onLetterClick?: (letter: string) => void;
   successAnimation?: boolean;
   onShuffleOuter?: (shuffled: string[]) => void;
   extraLetterIndices?: Set<number>;
   variant?: EventPuzzleTheme;
+  children?: ReactNode;
 }
 
 const SVG_SIZE = 300;
@@ -84,23 +87,30 @@ export interface HeptagramBoardHandle {
 
 const HeptagramBoardSvg = forwardRef<HeptagramBoardHandle, HeptagramBoardSvgProps>(({
   center,
+  centerLabel = 'Letra central',
   outer,
   onLetterClick,
   successAnimation,
   onShuffleOuter,
   extraLetterIndices,
   variant = 'default',
+  children,
 }, ref) => {
-  const [outerLetters, setOuterLetters] = useState(outer);
-  const isMothersDay = variant === 'mothers-day';
-  const isChristmas = variant === 'christmas';
-  const isSummer = variant === 'summer';
-  const isHalloween = variant === 'halloween';
+  const outerLetters = outer;
+  const gradientId = useId();
   const variantClass = variant !== 'default' ? `heptagram-section-${variant}` : '';
 
-  useEffect(() => {
-    setOuterLetters(outer);
-  }, [outer.join('')]);
+  function tapLetter(event: MouseEvent<SVGGElement>, letter: string) {
+    onLetterClick?.(letter);
+    const surface = event.currentTarget.querySelector('polygon');
+    if (surface && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      surface.getAnimations().filter(animation => animation.id === 'letter-tap').forEach(animation => animation.cancel());
+      surface.animate([
+        { opacity: .7 },
+        { opacity: 1 },
+      ], { id: 'letter-tap', duration: 160, easing: 'ease-out' });
+    }
+  }
 
   const shuffleOuter = () => {
     const shuffled = [...outerLetters];
@@ -108,42 +118,12 @@ const HeptagramBoardSvg = forwardRef<HeptagramBoardHandle, HeptagramBoardSvgProp
       const j = Math.floor(Math.random() * (i + 1));
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
-    setOuterLetters(shuffled);
     onShuffleOuter?.(shuffled);
   };
 
   useImperativeHandle(ref, () => ({
     shuffle: shuffleOuter,
   }));
-
-  const centerStart = isHalloween ? '#ffb56e' : isMothersDay
-    ? '#e84d93'
-    : isChristmas
-      ? '#d6a642'
-      : isSummer
-        ? '#ffd166'
-        : getComputedStyle(document.documentElement).getPropertyValue('--theme-center-start').trim();
-  const centerEnd = isHalloween ? '#e07a43' : isMothersDay
-    ? '#8b3bb4'
-    : isChristmas
-      ? '#8f1d24'
-      : isSummer
-        ? '#f6a21a'
-        : getComputedStyle(document.documentElement).getPropertyValue('--theme-center-end').trim();
-  const outerStart = isHalloween ? '#7b5c87' : isMothersDay
-    ? '#f59abb'
-    : isChristmas
-      ? '#1f7a49'
-      : isSummer
-        ? '#18afc7'
-        : getComputedStyle(document.documentElement).getPropertyValue('--theme-outer-start').trim();
-  const outerEnd = isHalloween ? '#63466e' : isMothersDay
-    ? '#a45cc7'
-    : isChristmas
-      ? '#0f3f2b'
-      : isSummer
-        ? '#0e7fa0'
-        : getComputedStyle(document.documentElement).getPropertyValue('--theme-outer-end').trim();
 
   const n = outerLetters.length;
   const centerPolygonPoints = getPolygonPoints(n, POLYGON_RADIUS);
@@ -160,39 +140,33 @@ const HeptagramBoardSvg = forwardRef<HeptagramBoardHandle, HeptagramBoardSvgProp
 
   return (
     <div className={`heptagram-section ${variantClass}`}>
-      <div className={`svg-container ${successAnimation ? 'success-bounce' : ''}`}>
+      <div className="board-corners" aria-hidden="true">
+        <GameMark kind="corner" /><GameMark kind="corner" />
+        <GameMark kind="corner" /><GameMark kind="corner" />
+      </div>
+      <div className="svg-container">
         <svg viewBox={`0 0 ${SVG_SIZE} ${SVG_SIZE}`} className="heptagram-svg">
           <defs>
-            <linearGradient id="centerGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" style={{ stopColor: centerStart, stopOpacity: 1 }} />
-              <stop offset="100%" style={{ stopColor: centerEnd, stopOpacity: 1 }} />
-            </linearGradient>
-            <linearGradient id="trapGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" style={{ stopColor: outerStart, stopOpacity: 1 }} />
-              <stop offset="100%" style={{ stopColor: outerEnd, stopOpacity: 1 }} />
-            </linearGradient>
-            <linearGradient id="trapExtraGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" style={{ stopColor: isHalloween ? '#9ba77d' : lightenColor(outerStart, 0.1), stopOpacity: 1 }} />
-              <stop offset="100%" style={{ stopColor: isHalloween ? '#68724e' : lightenColor(outerEnd, 0.1), stopOpacity: 1 }} />
-            </linearGradient>
+            {(['center', 'outer', 'extra'] as const).map(ink => (
+              <linearGradient key={ink} id={`${gradientId}-${ink}`} x2="0.35" y2="1">
+                <stop stopColor={`var(--tile-${ink}-light)`} />
+                <stop offset="1" stopColor={`var(--tile-${ink}-dark)`} />
+              </linearGradient>
+            ))}
           </defs>
 
           {trapezoids.map((points, i) => {
             const centerPoint = getTrapezoidCenter(points);
             const isExtra = extraLetterIndices?.has(i) || false;
-            const fillGradient = isExtra ? 'url(#trapExtraGradient)' : 'url(#trapGradient)';
-            const strokeWidth = isExtra ? 2.5 : 0;
-            const strokeColor = isExtra ? outerEnd : 'none';
 
             return (
-              <g key={`trap-${i}`} style={{ cursor: 'pointer' }} onClick={() => onLetterClick?.(outerLetters[i])}>
+              <g key={`trap-${i}`} className="letter-tile" role="button" aria-label={outerLetters[i].toUpperCase()} onClick={event => tapLetter(event, outerLetters[i])}>
                 <polygon
                   points={pointsToString(points)}
-                  fill={fillGradient}
-                  stroke={strokeColor}
-                  strokeWidth={strokeWidth}
+                  fill={`url(#${gradientId}-${isExtra ? 'extra' : 'outer'})`}
+                  stroke={isExtra ? 'var(--foil)' : 'var(--tile-outer-dark)'}
+                  strokeWidth={isExtra ? 2.5 : 0.9}
                   className="trap-shape"
-                  style={{ filter: `drop-shadow(0 2px 6px ${isMothersDay ? 'rgba(122, 42, 120, 0.28)' : isChristmas ? 'rgba(18, 64, 43, 0.32)' : isSummer ? 'rgba(14, 127, 160, 0.32)' : 'rgba(0,0,0,0.2)'})` }}
                 />
                 <text
                   x={centerPoint.x}
@@ -208,14 +182,17 @@ const HeptagramBoardSvg = forwardRef<HeptagramBoardHandle, HeptagramBoardSvgProp
             );
           })}
 
-          <g style={{ cursor: 'pointer' }} onClick={() => onLetterClick?.(center)}>
+          <g className="letter-tile" role="button" aria-label={`${centerLabel} ${center.toUpperCase()}`} onClick={event => tapLetter(event, center)}>
             <polygon
               points={pointsToString(centerPolygonPoints)}
-              fill="url(#centerGradient)"
+              fill={`url(#${gradientId}-center)`}
               stroke="none"
-              className="center-polygon"
-              style={{ filter: `drop-shadow(0 4px 12px ${isMothersDay ? 'rgba(188, 82, 153, 0.45)' : isChristmas ? 'rgba(143, 29, 36, 0.42)' : isSummer ? 'rgba(246, 162, 26, 0.46)' : 'rgba(237,75,130,0.4)'})` }}
+              className={`center-polygon${successAnimation ? ' center-confirmed' : ''}`}
             />
+            <g className="tile-imprint" aria-hidden="true" pointerEvents="none">
+              <polygon points={pointsToString(getPolygonPoints(n, POLYGON_RADIUS - 5))} fill="none" stroke="currentColor" strokeWidth=".85" />
+              <path d="m150 177 2.6 3.4-2.6 3.4-2.6-3.4Z" fill="currentColor" />
+            </g>
             <text
               x={CENTER_X}
               y={CENTER_Y}
@@ -229,19 +206,9 @@ const HeptagramBoardSvg = forwardRef<HeptagramBoardHandle, HeptagramBoardSvgProp
           </g>
         </svg>
       </div>
+      {children}
     </div>
   );
 });
-
-function lightenColor(color: string, amount: number): string {
-  if (color.startsWith('#')) {
-    const num = parseInt(color.slice(1), 16);
-    const r = Math.min(255, ((num >> 16) & 255) + Math.floor(255 * amount));
-    const gValue = Math.min(255, ((num >> 8) & 255) + Math.floor(255 * amount));
-    const b = Math.min(255, (num & 255) + Math.floor(255 * amount));
-    return `#${((r << 16) | (gValue << 8) | b).toString(16).padStart(6, '0')}`;
-  }
-  return color;
-}
 
 export default HeptagramBoardSvg;

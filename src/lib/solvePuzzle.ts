@@ -1,35 +1,5 @@
-import type { DictionaryData } from './dictionary';
+import { letterMask, type DictionaryData } from './dictionary';
 import { normalizeChar } from './normalizeChar';
-
-// Caché de soluciones por puzzle
-const solutionCache = new Map<string, string[]>();
-const isDev = Boolean(import.meta.env?.DEV);
-
-/**
- * Calcula bitmask de un conjunto de letras (incluyendo ñ)
- */
-function lettersMask(letters: string[]): number {
-  let mask = 0;
-  for (const letter of letters) {
-    const code = letter.charCodeAt(0);
-    if (code >= 97 && code <= 122) { // a-z
-      mask |= 1 << (code - 97);
-    } else if (letter === 'ñ') { // ñ -> bit 26
-      mask |= 1 << 26;
-    }
-  }
-  return mask;
-}
-
-/**
- * Genera clave de caché única para un puzzle
- * Incluye: center + outer ordenadas + minLen + exoticLetter opcional (NO USAR en Diario/Clásicos)
- */
-function getCacheKey(center: string, outer: string[], minLen: number, exoticLetter?: string): string {
-  const sorted = [...outer].sort().join('');
-  const exotic = exoticLetter ? `:${exoticLetter}` : '';
-  return `${center}:${sorted}:${minLen}${exotic}`;
-}
 
 /**
  * Resuelve un puzzle: encuentra todas las palabras válidas
@@ -58,68 +28,30 @@ export function solvePuzzle(
   const normalizedOuter = outer.map(l => normalizeChar(l, allowEnye));
   const normalizedExotic = exoticLetter ? normalizeChar(exoticLetter, allowEnye) : undefined;
 
-  // Verificar caché
-  const cacheKey = getCacheKey(normalizedCenter, normalizedOuter, minLen, normalizedExotic);
-  if (solutionCache.has(cacheKey)) {
-    return solutionCache.get(cacheKey)!;
-  }
-
-  // Log en desarrollo
-  if (isDev) {
-    console.log(
-      `[solvePuzzle] Calculando soluciones:`,
-      `\nCenter: "${normalizedCenter}"`,
-      `\nOuter: [${normalizedOuter.join(', ')}]`,
-      normalizedExotic ? `\nExotic: "${normalizedExotic}"` : '',
-      `\nMinLen: ${minLen}`,
-      `\nCacheKey: ${cacheKey}`
-    );
-  }
-
-  // Calcular máscara de letras permitidas (incluir exótica si está presente)
-  const allLetters = [normalizedCenter, ...normalizedOuter];
-  if (normalizedExotic) {
-    allLetters.push(normalizedExotic);
-  }
-  const allowedMask = lettersMask(allLetters);
-  
-  // Obtener índices de palabras que contienen la letra central
-  const centerIndices = dictionary.byCenter.get(normalizedCenter) || [];
-  
+  const centerMask = letterMask(normalizedCenter);
+  if (!centerMask) return [];
+  const extraMask = letterMask(normalizedOuter.join('') + (normalizedExotic ?? '')) & ~centerMask;
   const solutions: string[] = [];
-  
-  // Filtrar palabras
-  for (const idx of centerIndices) {
-    const word = dictionary.words[idx];
-    const wordLen = dictionary.lens[idx];
-    const wordMask = dictionary.masks[idx];
-    
-    // Verificar longitud mínima
-    if (wordLen < minLen) {
-      continue;
+  const distinctOuter = new Set([...normalizedOuter, normalizedExotic].filter(l => l && l !== normalizedCenter));
+  // An exotic run can acquire many extra letters. Scan existing masks when cheaper.
+  if (2 ** distinctOuter.size > dictionary.byMask.size) {
+    const allowed = extraMask | centerMask;
+    for (const [mask, group] of dictionary.byMask) {
+      if ((mask & centerMask) && !(mask & ~allowed)) {
+        for (const word of group) if (word.length >= minLen) solutions.push(word);
+      }
     }
-    
-    // Verificar que solo usa letras permitidas
-    // Si (wordMask & ~allowedMask) === 0, entonces todas las letras están permitidas
-    if ((wordMask & ~allowedMask) === 0) {
-      solutions.push(word);
+    return solutions.sort();
+  }
+  // Un tablero ordinario tiene solo 64 subconjuntos de letras exteriores.
+  let subset = extraMask;
+  while (true) {
+    const matches = dictionary.byMask.get(subset | centerMask);
+    if (matches) {
+      for (const word of matches) if (word.length >= minLen) solutions.push(word);
     }
+    if (!subset) break;
+    subset = (subset - 1) & extraMask;
   }
-  
-  // Log en desarrollo
-  if (isDev) {
-    console.log(`[solvePuzzle] ✓ ${solutions.length} soluciones encontradas`);
-  }
-
-  // Guardar en caché
-  solutionCache.set(cacheKey, solutions);
-  
-  return solutions;
-}
-
-/**
- * Limpia la caché de soluciones (útil si se recarga el diccionario)
- */
-export function clearSolutionCache(): void {
-  solutionCache.clear();
+  return solutions.sort();
 }

@@ -6,9 +6,9 @@ import { fileURLToPath } from 'url';
 
 import type { Puzzle } from '../types';
 import { loadDictionary } from '../lib/dictionary';
+import { getDailyPuzzleForDate } from '../lib/dailyPuzzle';
 import { solvePuzzle } from '../lib/solvePuzzle';
 import {
-  DAILY_FALLBACK_MIN_SOLUTIONS,
   DAILY_MAX_SOLUTIONS,
   DAILY_MIN_SOLUTIONS,
 } from '../lib/puzzleRanges';
@@ -39,42 +39,6 @@ type StaticLetterRuleIssue = {
 
 const FORBIDDEN_ANYWHERE_STATIC = new Set(['k', 'w']);
 const FORBIDDEN_CENTER_STATIC = new Set(['k', 'w', 'x', 'y', 'ñ', 'q']);
-
-function getDayIndex(dateKey: string): number {
-  const [year, month, day] = dateKey.split('-').map(Number);
-  const utc = Date.UTC(year, month - 1, day);
-  return Math.floor(utc / 86400000);
-}
-
-function getDailyPool(puzzles: Puzzle[]): Puzzle[] {
-  const dailyPuzzles = puzzles.filter((puzzle) => puzzle.mode === 'daily');
-  return dailyPuzzles.length > 0 ? dailyPuzzles : puzzles;
-}
-
-function getDailyPuzzleForDateLikeApp(dateKey: string, puzzles: Puzzle[]): Puzzle {
-  const dailyPool = getDailyPool(puzzles);
-  const dayIndex = getDayIndex(dateKey);
-
-  const optimalPuzzles = dailyPool.filter((puzzle) => {
-    const count = puzzle.solutionCount;
-    return count !== undefined && count >= DAILY_MIN_SOLUTIONS && count <= DAILY_MAX_SOLUTIONS;
-  });
-
-  if (optimalPuzzles.length > 0) {
-    return optimalPuzzles[dayIndex % optimalPuzzles.length];
-  }
-
-  const fallbackPuzzles = dailyPool.filter((puzzle) => {
-    const count = puzzle.solutionCount;
-    return count !== undefined && count >= DAILY_FALLBACK_MIN_SOLUTIONS;
-  });
-
-  if (fallbackPuzzles.length > 0) {
-    return fallbackPuzzles[dayIndex % fallbackPuzzles.length];
-  }
-
-  return dailyPool[dayIndex % dailyPool.length];
-}
 
 function getFutureDateKey(daysFromToday: number): string {
   const date = new Date();
@@ -185,7 +149,7 @@ async function main() {
 
   for (let offset = 0; offset < 2000; offset++) {
     const dateKey = getFutureDateKey(offset);
-    const selected = getDailyPuzzleForDateLikeApp(dateKey, puzzles);
+    const selected = getDailyPuzzleForDate(dateKey, puzzles);
     if (selected.mode !== 'daily') {
       firstClassicLeak = {
         daysFromToday: offset,

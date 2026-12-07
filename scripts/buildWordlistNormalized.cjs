@@ -1,10 +1,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const WORDLIST_INPUT = path.resolve(__dirname, '../public/wordlist.txt');
+const WORDLIST_INPUT = path.resolve(__dirname, '../data/legacy-es/wordlist.txt');
 const WORDLIST_OUTPUT = path.resolve(__dirname, '../public/wordlist_normalizado.txt');
-const DEFINITIONS_INPUT = path.resolve(__dirname, '../public/definiciones.txt');
-const DEFINITIONS_OUTPUT = path.resolve(__dirname, '../public/definiciones_normalizado.txt');
+const DEFINITIONS_INPUT = path.resolve(__dirname, '../data/legacy-es/definiciones.txt');
+const DEFINITIONS_OUTPUT = path.resolve(__dirname, '../data/legacy-es/definiciones_normalizado.txt');
 
 function normalizeChar(char, allowEnye = true) {
   if (!char) return '';

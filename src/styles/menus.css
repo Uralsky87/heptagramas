@@ -1,0 +1,222 @@
+/* The menus use the same paper, inks and rule lines as the home cover. */
+.page-container-inner.menu-page {
+  --paper: var(--paper-surface);
+  --rule: var(--paper-rule);
+  --pine: var(--ink-pine);
+  --ink: var(--ink-muted);
+  padding: 16px 18px;
+  background: radial-gradient(ellipse at 18% 0, #fff5e0bb, transparent 56%), #efdfc3;
+  color: var(--ink);
+}
+.menu-page .menu-header {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  min-height: 53px; padding: 0 0 9px; margin: 0 0 14px;
+  border-bottom: 3px double var(--rule);
+}
+.menu-page .menu-header h1 { font: normal 30px/1.1 var(--base-heading); letter-spacing: -.8px; color: var(--pine); }
+.menu-header .home-mode-art { justify-self: end; width: 43px; height: auto; }
+.menu-page .menu-header > .game-mark { justify-self: end; width: 28px; height: 28px; margin-right: 4px; color: var(--ink); }
+.menu-page .menu-header .top-bar-btn { width: 44px; height: 44px; }
+.menu-page.special-detail-halloween { --pine: #f6ecd7; --ink: #edbe8c; --rule: #856984; }
+.menu-page.special-detail-halloween .special-puzzle-preview { flex-direction: row; }
+.menu-page.special-detail-halloween .center-letter-big { color: #33243e; background: #e9aa70; }
+.menu-page.special-detail-christmas .top-bar-btn { border-radius: 8px; border: 1px solid var(--rule); background: transparent; color: var(--ink); }
+.menu-illustration { display: block; width: 100%; height: auto; aspect-ratio: 480/144; }
+.menu-page :is(.today-card, .exotics-tutorial, .exotics-active-run, .settings-section),
+.classic-menu > .menu-illustration {
+  background: var(--paper); border: 1px solid #ad9470; border-radius: 10px;
+  box-shadow: 0 2px 0 #e2cfae, 0 3px 0 #bca584; overflow: hidden;
+}
+.menu-page :is(.btn-play, .today-card .btn-play-today, .btn-start-exotic) {
+  width: 100%; max-width: none; min-height: 46px; padding: 12px 15px;
+  background: #965338; border: 1px solid #874b34; border-radius: 7px; color: #fff6e3;
+  font: 600 14px/1.45 var(--app-font); box-shadow: none;
+}
+.menu-page :is(.btn-start-exotic, .btn-play, .btn-play-today):hover:not(:disabled) {
+  background: #85492f; box-shadow: none; transform: none;
+}
+.menu-page :is(.btn-play.has-progress, .btn-start-exotic.continue) { background: #4a6552; border-color: #3f5747; }
+.menu-page :is(.today-progress, .day-progress) .progress-fill { background: #708465; }
+
+/* A desk calendar and its archive. */
+.daily-menu .today-card { padding: 0; }
+.daily-menu .today-card-header { text-align: left; padding: 15px 16px 0; margin: 0; }
+.daily-menu .today-card-header h2 { font: normal 28px/1.12 var(--base-heading); color: var(--pine); margin: 0 0 5px; }
+.daily-menu .today-date, .daily-menu .solution-count-big { color: var(--ink); font: 12px/1.5 var(--app-font); }
+.daily-menu .today-card-body { padding: 9px 16px 15px; gap: 12px; }
+.daily-menu .puzzle-preview { padding: 10px 0; text-align: left; border-block: 1px solid var(--rule); border-radius: 0; }
+.daily-menu .puzzle-letters { justify-content: flex-start; gap: 10px; margin: 0 0 5px; }
+.menu-page .center-letter-big { width: 39px; height: 39px; background: #a45b40; box-shadow: none; color: #fff5e1; border-radius: 6px; font-size: 22px; }
+.menu-page .outer-letters-big { font: bold 16px/1.4 var(--app-font); letter-spacing: 1px; }
+.daily-menu .today-progress { background: #efe3ca; padding: 10px; border-radius: 5px; }
+.daily-menu .daily-content { gap: 20px; }
+.daily-menu .section-title { margin: 0 0 6px; color: var(--pine); font: normal 24px/1.2 var(--base-heading); }
+.daily-menu .section-hint { color: var(--ink); font-size: 12px; margin: 0 0 8px; }
+.daily-menu .days-list { gap: 0; }
+.daily-menu .day-card {
+  width: 100%; text-align: left; padding: 12px 2px; min-height: 56px;
+  border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: transparent; box-shadow: none;
+}
+.daily-menu .day-card-header { flex-wrap: wrap; gap: 5px 12px; margin-bottom: 4px; }
+.daily-menu .day-date { color: var(--pine); font: normal 18px/1.25 var(--base-heading); }
+.daily-menu .day-card .progress-fill { display: block; }
+.daily-menu .today-date { display: block; }
+.daily-menu .today-date::first-letter { text-transform: uppercase; }
+.daily-menu .center-letter-small { background: #6a7962; color: #fff5df; }
+
+/* Cloth-bound volumes on the shelves. */
+.classic-menu > .menu-illustration { margin-bottom: 13px; }
+.classic-menu .classic-menu-tabs { flex-direction: row; }
+.classic-menu .classic-menu-tab { flex: 1; }
+.classic-menu .classic-section-card { min-height: 78px; padding: 10px 2px; row-gap: 2px; }
+.classic-menu .classic-section-number {
+  border: 1px solid #64755c; border-left: 4px double #bba77d; border-radius: 2px 5px 5px 2px;
+  background: #566d5c; box-shadow: inset 0 3px 0 #72806b, inset 0 -3px 0 #72806b; color: #fff1d2;
+}
+.classic-menu .classic-section { background: transparent; border: 0; padding: 0; box-shadow: none; }
+.classic-menu .puzzle-card { background: var(--paper); border-left: 4px double #a89570; }
+.classic-menu .classic-section > h2 { font: normal 17px/1.3 var(--base-heading); color: var(--ink); margin: 0 0 12px; }
+.classic-menu .puzzle-card-header { display: grid; justify-items: start; gap: 8px; margin-bottom: 8px; }
+.classic-menu .puzzle-card-title { color: var(--pine); margin: 0; line-height: 1.16; }
+.classic-menu .puzzle-card-letters { flex-direction: row; gap: 10px; }
+.classic-menu .outer-letters { color: #53654f; letter-spacing: 1px; white-space: nowrap; }
+.classic-menu .puzzle-card-meta { margin-bottom: 10px; }
+.classic-menu .solution-count { margin: 0; font-size: 13px; }
+
+/* The explorer's map and field notes. */
+.exotic-menu .exotics-home-container { padding: 0; gap: 13px; align-items: stretch; }
+.exotic-menu .exotics-tutorial { padding: 0; margin: 0; }
+.exotic-menu .exotics-tutorial-content { text-align: left; padding: 16px; }
+.exotic-menu .exotics-tutorial-title, .exotic-menu .exotics-active-run h3 {
+  margin: 0 0 12px; text-align: left; color: var(--pine); font: normal 25px/1.13 var(--base-heading);
+}
+.exotic-menu .exotics-tutorial-list { gap: 0; }
+.exotic-menu .tutorial-item {
+  padding: 9px 0; gap: 10px; border-radius: 0; border-top: 1px solid #deceb1;
+  background: transparent; transform: none;
+}
+.exotic-menu .tutorial-item::before { content: ''; width: 5px; height: 5px; flex: none; background: #947454; transform: rotate(45deg); }
+.exotic-menu .tutorial-text { font: 13px/1.55 var(--app-font); color: var(--ink); }
+.exotic-menu .exotics-active-run { max-width: none; padding: 15px; }
+.exotic-menu .run-stats { gap: 4px; }
+.exotic-menu .run-stat { min-width: 0; padding: 8px 2px; background: #ecddc2; }
+.exotic-menu .run-stat-value { color: var(--pine); font: normal 23px/1.2 var(--base-heading); }
+.exotic-menu .run-stat-label { font-size: 11px; color: var(--ink); }
+.exotic-menu .btn-end-run { min-height: 44px; background: #f4e3d0; color: #814538; border: 1px solid #b78a73; box-shadow: none; }
+
+/* Seasonal invitations keep their own ink colours and illustrations. */
+.home-page .home-menu .seasonal-invitation {
+  display: block; padding: 0; overflow: hidden; border: 1px solid #aa9777; border-radius: 10px;
+  background: #fbefd8; text-align: left; box-shadow: 0 3px 0 -1px #bda580;
+}
+.home-page .seasonal-invitation::before { display: none; }
+.seasonal-invitation-copy { display: grid; gap: 5px; padding: 13px 15px; }
+.seasonal-invitation-title { color: #374b3d; font: normal 27px/1.1 var(--base-heading); }
+.seasonal-invitation-desc { font: 13px/1.5 var(--app-font); color: #62523e; }
+.seasonal-invitation .daily-invitation-action { background: #536a56; border-color: #455b48; }
+.events-menu .events-content { padding: 0; }
+.events-menu .event-card { overflow: hidden; align-items: stretch; text-align: left; padding: 14px; border-width: 1px; box-shadow: none; }
+.events-menu .event-card > :is(.winter-landscape, .menu-illustration) { width: calc(100% + 28px); margin: -14px -14px 0; border-radius: 0; }
+.events-menu .halloween-artwork { display: block; width: 100%; height: 125px; object-fit: contain; background: #33243e; }
+.events-menu .event-card-header { flex-wrap: wrap; gap: 7px; }
+.events-menu .event-card-header > div { flex: 1 1 180px; }
+.events-menu .event-card-header h2 { font: normal 25px/1.1 var(--base-heading); }
+.events-menu .event-card-header p { font: 12px/1.55 var(--app-font); }
+.events-menu .event-card-preview { flex-direction: row; justify-content: center; padding: 8px; border-width: 0; }
+.events-menu :is(.event-card-mothers-day, .event-card-summer) { background: var(--paper); border-color: #ab946e; color: var(--pine); }
+.events-menu :is(.event-card-mothers-day, .event-card-summer) .event-card-header p { color: var(--ink); }
+.events-menu :is(.event-card-mothers-day, .event-card-summer) .event-card-preview { color: var(--pine); background: #eee1c6; }
+.events-menu .event-card-christmas { background: #193e37; border-color: #9a8056; color: #fff3da; }
+.events-menu .event-card-christmas .event-card-header p, .events-menu .event-card-christmas .progress-text-big { color: #ebd7b4; }
+.events-menu .event-card-christmas .event-card-preview { background: #304e41; color: #fff3da; }
+.events-menu .event-card-christmas .outer-letters-big { color: #fff3da; }
+.events-menu .event-card-christmas .event-active-badge { background: #85463e; }
+.events-menu .event-card-halloween .event-card-preview { background: #4a344d; color: #f6ecd7; }
+.events-menu .event-card-halloween .center-letter-big { color: #33243e; background: #edac77; }
+.events-menu .event-card-halloween .outer-letters-big { color: #f6ecd7; }
+.events-menu :is(.event-card-mothers-day, .event-card-summer) .event-active-badge { color: #fff5dc; background: #576b58; }
+:is(.special-detail-mothers-day, .special-detail-summer).special-content { padding: 0; background: transparent; box-shadow: none; border: 0; }
+:is(.special-detail-mothers-day, .special-detail-summer) .special-card {
+  overflow: hidden; padding: 0 15px 15px; gap: 15px; background: #fbefd8; border: 1px solid #b19772; box-shadow: none;
+}
+:is(.special-detail-mothers-day, .special-detail-summer) .special-card .menu-illustration { width: calc(100% + 30px); margin: 0 -15px; }
+:is(.special-detail-mothers-day, .special-detail-summer) .special-card h2 { font: normal 28px/1.15 var(--base-heading); color: #394e3d; }
+:is(.special-detail-mothers-day, .special-detail-summer) .special-card p { color: #665540; font: 13px/1.5 var(--app-font); }
+:is(.special-detail-mothers-day, .special-detail-summer) .special-puzzle-preview { flex-direction: row; background: #f1e4c9; border: 1px solid #cbb591; }
+:is(.special-detail-mothers-day, .special-detail-summer) .btn-play-today { min-height: 46px; background: #536a56; color: #fff3df; box-shadow: none; }
+
+/* Settings are a compact, ruled ledger. */
+.settings-menu .settings-container { padding: 0; }
+.settings-menu .settings-section { padding: 15px; margin-bottom: 13px; }
+.settings-menu .settings-section h2 { color: var(--pine); font: normal 24px/1.15 var(--base-heading); margin: 0 0 9px; }
+.settings-menu :is(.settings-description, .settings-info-text, .settings-info p) { color: var(--ink); font: 13px/1.55 var(--app-font); }
+.settings-menu .setting-item { border-top: 1px solid var(--rule); padding: 10px 0 0; background: transparent; border-radius: 0; }
+.settings-menu .toggle-active { background: #586e57; }
+.settings-menu .settings-info { background: #f2e5cb; border-left: 2px solid #b49b74; }
+.settings-menu .settings-section-danger { border-color: #bc907b; }
+.settings-menu .settings-btn-danger { background: #874b3d; color: #fff3df; box-shadow: none; }
+.settings-menu .settings-btn-primary { border-color: #b19d7c; background: #ecdfc5; color: #4b4937; }
+.settings-menu .settings-btn { min-height: 44px; font: 600 13px/1.4 var(--app-font); }
+.settings-menu .settings-confirm { background: #f5e5d4; border: 1px solid #bd9880; border-left: 3px solid #915746; border-radius: 6px; padding: 13px; }
+.settings-menu .settings-confirm-text { color: #71483a; font: 14px/1.5 var(--app-font); }
+.settings-menu .settings-confirm-input { min-width: 0; min-height: 44px; color: var(--ink); background: var(--paper); border: 1px solid #aa866f; font: 16px var(--app-font); }
+.settings-menu .settings-confirm-input:focus { outline: 2px solid #915746; outline-offset: 2px; }
+.settings-menu .settings-message { padding: 12px; font: 14px/1.5 var(--app-font); }
+.settings-menu .settings-message-success { background: #e4e9d8; color: #3e593f; border-color: #abb99d; }
+.settings-menu .settings-message-error { background: #f2dfd3; color: #794839; border-color: #c7a18d; }
+.settings-menu .settings-message-info { background: #efe3cc; color: var(--ink); border-color: var(--rule); }
+.events-menu .upcoming-halloween { background: #33243e; border-color: #80607c; }
+.events-menu :is(.upcoming-summer, .upcoming-mothers-day) { background: var(--paper); }
+.events-menu :is(.upcoming-summer, .upcoming-mothers-day) .upcoming-copy :is(span, p) { color: var(--ink); }
+.events-menu :is(.upcoming-summer, .upcoming-mothers-day) .upcoming-copy h2 { color: var(--pine); }
+
+/* In-game menus share the catalogue's paper without resizing the board. */
+.base-page :is(.puzzle-selector-modal, .abilities-panel, .letter-selector-panel, .letter-change-panel) {
+  border: 1px solid #b19771; border-radius: 14px; background: #f6e8ce; color: #463d2f;
+  max-height: 88dvh; box-shadow: 0 12px 38px #24372d42;
+}
+.base-page :is(.letter-selector-panel, .letter-change-panel) { overflow-y: auto; }
+.base-page :is(.abilities-panel, .letter-selector-panel, .letter-change-panel, .modal-header) h2 {
+  color: #374b3d; font: normal 26px/1.15 var(--base-heading); text-shadow: none;
+}
+.base-page .puzzle-selector-modal .modal-header { border-bottom: 3px double #cbb591; }
+.base-page .puzzle-selector-modal .btn-close-modal { min-width: 44px; min-height: 44px; color: #725b41; }
+.base-page .puzzle-selector-modal .btn-daily-puzzle { color: #fff4dc; background: #4a6552; border: 1px solid #3c5445; box-shadow: none; }
+.btn-daily-puzzle .home-mode-art { width: 42px; height: auto; flex: none; }
+.base-page .puzzle-selector-modal .puzzle-card.active { border: 2px solid #927343; background: #fff1d8; }
+.base-page .ability-btn { background: #fbf0da; border: 1px solid #c6ae89; border-radius: 7px; }
+.base-page .ability-name { color: #3e4938; font: 13px/1.4 var(--app-font); }
+.base-page .ability-cost { color: #66513a; background: #eddfc3; }
+.base-page .ability-icon { color: #806349; font: 600 16px var(--base-heading); text-align: center; }
+.base-page :is(.selector-instruction, .selector-cost, .abilities-balance) { color: #644f37; background: #efe0c3; }
+.base-page .letter-grid .letter-btn, .base-page .btn-confirm-change { background: #536e58; color: #fff3df; }
+.base-page .btn-close-panel { background: #e8d7b8; color: #544632; border: 1px solid #c2aa81; min-height: 44px; }
+.play-page :is(.modal-overlay, .puzzle-selector-overlay) { background: #192b25a6; backdrop-filter: none; }
+.play-exotic :is(.selector-instruction, .selector-cost, .abilities-balance) { padding: 7px 0; border-bottom: 1px solid var(--paper-rule); background: transparent; opacity: 1; font: 14px/1.5 var(--app-font); }
+.play-exotic .ability-btn:disabled { opacity: 1; color: #736853; background: #f0e5cf; border-color: #d9c8ac; box-shadow: none; }
+.play-exotic .ability-btn:disabled :is(.ability-icon, .ability-name, .ability-cost) { color: #736853; }
+.play-exotic .mini-board { display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(3, 54px); width: min(212px, 100%); height: auto; gap: 2px; }
+.play-exotic .mini-outer-letters { display: contents; }
+.play-exotic .mini-board :is(.mini-center-letter, .mini-outer-letter) {
+  position: static; transform: none; justify-self: center; width: 54px; height: 54px; padding: 0;
+  border: 0; border-radius: 0; clip-path: polygon(50% 0, 98% 24%, 98% 76%, 50% 100%, 2% 76%, 2% 24%);
+  color: #fff6dc; background: var(--tile-outer-dark); box-shadow: none; font: 600 21px var(--app-font);
+}
+.play-exotic .mini-board .mini-center-letter { grid-area: 2 / 3 / 3 / 5; background: #a36347; cursor: not-allowed; }
+.play-exotic .mini-outer-letter:nth-child(1) { grid-area: 1 / 4 / 2 / 6; }
+.play-exotic .mini-outer-letter:nth-child(2) { grid-area: 2 / 5 / 3 / 7; }
+.play-exotic .mini-outer-letter:nth-child(3) { grid-area: 3 / 4 / 4 / 6; }
+.play-exotic .mini-outer-letter:nth-child(4) { grid-area: 3 / 2 / 4 / 4; }
+.play-exotic .mini-outer-letter:nth-child(5) { grid-area: 2 / 1 / 3 / 3; }
+.play-exotic .mini-outer-letter:nth-child(6) { grid-area: 1 / 2 / 2 / 4; }
+.play-exotic .mini-board .mini-outer-letter:is(.selected, :focus-visible) { background: #705635; text-decoration: underline; text-underline-offset: 3px; }
+.play-exotic .letter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 6px; }
+.play-exotic .letter-grid .letter-btn { min-width: 0; min-height: 44px; width: 100%; padding: 4px; border: 1px solid #465d49; border-radius: 6px; box-shadow: none; }
+.puzzle-selector-modal .daily-text { text-align: left; }
+.puzzle-selector-modal .daily-text strong { font: normal 22px/1.15 var(--base-heading); }
+.puzzle-selector-modal .daily-text small { font-size: 12px; }
+.puzzle-selector-modal .badge-daily { background: #e5d3a9; color: #654e2d; }
+@media (max-width: 380px) {
+  .page-container-inner.menu-page { padding: 12px 13px; }
+  .menu-page .menu-header h1 { font-size: 27px; }
+}

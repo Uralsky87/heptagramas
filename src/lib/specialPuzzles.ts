@@ -247,6 +247,10 @@ export const EVENT_PUZZLES: EventPuzzle[] = [
 ];
 
 export function getLocalDateKey(date = new Date()): string {
+  // The local mobile preview can open the seasonal screens before December.
+  if (import.meta.env?.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === 'navidad') {
+    return `${date.getFullYear()}-12-15`;
+  }
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
@@ -300,6 +304,17 @@ export function getEventProgressId(event: EventPuzzle, dateKey = getLocalDateKey
 
 export function getActiveEventPuzzles(dateKey = getLocalDateKey()): EventPuzzle[] {
   return EVENT_PUZZLES.filter((event) => isEventActive(event, dateKey));
+}
+
+export function getNextEvent(dateKey = getLocalDateKey()) {
+  const year = Number(dateKey.slice(0, 4));
+  return EVENT_PUZZLES.map(event => {
+    const schedule = event.schedule;
+    if (schedule.kind === 'fixed') return { event, start: schedule.activeFrom };
+    const monthDay = getMonthDayKey(schedule.startMonth, schedule.startDay);
+    const startYear = monthDay > dateKey.slice(5) ? year : year + 1;
+    return { event, start: `${startYear}-${monthDay}` };
+  }).filter(item => item.start > dateKey).sort((a, b) => a.start.localeCompare(b.start))[0];
 }
 
 export function getEventPuzzleById(eventId: string): EventPuzzle | null {

@@ -8,9 +8,9 @@ import {
   formatDateKey,
 } from '../lib/dailySession';
 import { loadPuzzleProgress, preloadPuzzleProgress } from '../lib/storageAdapter';
+import MenuHeader from './MenuHeader';
+import { MenuIllustration } from './MenuIllustration';
 import PageContainer from './layout/PageContainer';
-import TopBar from './TopBar';
-import BackChevronIcon from './icons/BackChevronIcon';
 import { useLanguage } from '../contexts/useLanguage';
 
 interface DailyScreenProps {
@@ -29,7 +29,7 @@ interface DayInfo {
 }
 
 export default function DailyScreen({ puzzles, onPlayDaily, onBack }: DailyScreenProps) {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const [daysInfo, setDaysInfo] = useState<DayInfo[]>([]);
   const todayKey = getDailyKey();
 
@@ -38,7 +38,7 @@ export default function DailyScreen({ puzzles, onPlayDaily, onBack }: DailyScree
 
     async function loadDaysInfo() {
       const last7Days = getLastNDays(7);
-      const sessions = last7Days.map((dateKey) => getDailySession(dateKey, puzzles, language));
+      const sessions = last7Days.map((dateKey) => getDailySession(dateKey, puzzles));
 
       await Promise.all(sessions.map((session) => preloadPuzzleProgress(session.progressId)));
       if (isCancelled) {
@@ -70,33 +70,25 @@ export default function DailyScreen({ puzzles, onPlayDaily, onBack }: DailyScree
     return () => {
       isCancelled = true;
     };
-  }, [puzzles, language]);
+  }, [puzzles]);
 
   const handlePlayDaily = (dateKey: string) => {
     onPlayDaily(dateKey);
   };
 
   return (
-    <PageContainer>
-      <TopBar
-        onThemeClick={() => {}}
-        onSettingsClick={() => {}}
-        title={t('common.daily')}
-        showThemeButton={false}
-        showSettingsButton={false}
-        leftButton={
-          <button className="top-bar-btn top-bar-btn-left" onClick={onBack} aria-label={t('common.back')} title={t('common.back')}>
-            <BackChevronIcon />
-          </button>
-        }
-      />
+    <PageContainer className="menu-page daily-menu">
+      <MenuHeader mode="daily" title={t('common.daily')} onBack={onBack} />
 
       <div className="daily-content">
         {daysInfo.length > 0 && (
           <div className="today-card">
+            <MenuIllustration scene="desk" />
             <div className="today-card-header">
               <h2>{t('daily.today_title')}</h2>
-              <p className="today-date">{formatDateKey(todayKey)}</p>
+              <time className="today-date" dateTime={todayKey}>
+                {new Date(`${todayKey}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
+              </time>
             </div>
 
             <div className="today-card-body">
@@ -157,47 +149,47 @@ export default function DailyScreen({ puzzles, onPlayDaily, onBack }: DailyScree
                 : 0;
 
               return (
-                <div
+                <button
                   key={dayInfo.dateKey}
                   className="day-card"
                   onClick={() => handlePlayDaily(dayInfo.dateKey)}
                 >
-                  <div className="day-card-header">
-                    <h4 className="day-date">{formatDateKey(dayInfo.dateKey)}</h4>
-                    <div className="day-letters">
+                  <span className="day-card-header">
+                    <span className="day-date">{formatDateKey(dayInfo.dateKey)}</span>
+                    <span className="day-letters">
                       <span className="center-letter-small">
                         {dayInfo.puzzle.center.toUpperCase()}
                       </span>
                       <span className="outer-letters-small">
                         {dayInfo.puzzle.outer.map((letter) => letter.toUpperCase()).join(' ')}
                       </span>
-                    </div>
-                  </div>
+                    </span>
+                  </span>
 
-                  <div className="day-card-body">
+                  <span className="day-card-body">
                     {dayInfo.solutionCount === null ? (
                       <span className="calculating">{t('daily.calculating')}</span>
                     ) : (
                       <>
                         {hasProgress ? (
-                          <div className="day-progress">
-                            <div className="progress-bar-small">
-                              <div
+                          <span className="day-progress">
+                            <span className="progress-bar-small">
+                              <span
                                 className="progress-fill"
                                 style={{ width: `${progressPercent}%` }}
                               />
-                            </div>
+                            </span>
                             <span className="progress-text-small">
                               {dayInfo.progress!.foundWords.length} / {dayInfo.solutionCount} ({progressPercent}%)
                             </span>
-                          </div>
+                          </span>
                         ) : (
                           <span className="no-progress">{t('daily.not_played')}</span>
                         )}
                       </>
                     )}
-                  </div>
-                </div>
+                  </span>
+                </button>
               );
             })}
           </div>

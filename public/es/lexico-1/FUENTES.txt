@@ -1,0 +1,30 @@
+Palabrarium · Diccionario español · Edición 1
+
+Las grafías, categorías, acepciones y relaciones entre formas y lemas proceden
+de las personas colaboradoras de Wikcionario en español. Cada ficha identifica
+sus artículos de origen. El historial de cada artículo acredita a sus autores.
+
+https://es.wiktionary.org/
+https://es.wiktionary.org/wiki/Especial:Historial/oso
+
+El léxico adaptado de esta carpeta se distribuye bajo Creative Commons
+Atribución-CompartirIgual 4.0 Internacional.
+https://creativecommons.org/licenses/by-sa/4.0/deed.es
+https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use/es
+
+Extracción estructurada mediante Wiktextract, distribuida por Kaikki.org.
+https://kaikki.org/dictionary/rawdata.html
+https://kaikki.org/dictionary/downloads/es/es-extract.jsonl.gz
+SHA-256 del archivo de entrada
+0a7a02456ecf34dd3419e0d5adf4f18da5531487dde31829d126afe86eade861
+
+Adaptaciones de Palabrarium: selección de vocabulario español, agrupación por
+grafía y categoría, deduplicación, incorporación de formas de las tablas de
+género y número y división en archivos para consulta local. En el tablero las
+tildes y la diéresis se pliegan a la vocal base. La ñ conserva su identidad.
+Los afijos que coinciden con una palabra se presentan con su guion y su
+categoría como referencia lingüística. Por sí solos no generan soluciones.
+
+La comprobación de cobertura usa entradas base del diccionario ortográfico
+RLA-ES de LibreOffice. RLA-ES no aporta definiciones a esta edición.
+https://github.com/sbosio/rla-es

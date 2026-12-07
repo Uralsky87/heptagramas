@@ -127,6 +127,7 @@ export function hasActiveRun(): boolean {
  */
 export function createNewRun(puzzle: ExoticsRunState['puzzle']): ExoticsRunState {
   const newRun: ExoticsRunState = {
+    lexicon: 'es1',
     runId: generateRunId(),
     startedAt: new Date().toISOString(),
     puzzle,
