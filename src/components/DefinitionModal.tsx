@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import PaperDialog from './PaperDialog';
 import { normalizeString } from '../lib/normalizeChar';
-import { getSpanishArticle, type Article, SPANISH_PACKAGE } from '../lib/spanishLexicon';
+import { useLanguage } from '../contexts/useLanguage';
+import { getCatalanSpellings, getCatalanLemmas } from '../lib/catalanDictionary';
+import { getDictionaryArticle, type Article, SPANISH_PACKAGE } from '../lib/dictionaryArticles';
 
 interface DefinitionModalProps {
   word: string;
@@ -11,21 +13,24 @@ interface DefinitionModalProps {
 }
 
 export default function DefinitionModal({ word, definition, isOpen, onClose }: DefinitionModalProps) {
+  const { language, t } = useLanguage();
+  const ca = language === 'ca';
   const [path, setPath] = useState<string[]>([]);
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ key: string; article?: Article | null; failed?: boolean }>();
+  const [result, setResult] = useState<{ key: string; article?: Article | null; failed?: boolean; lemmas?: string[] }>();
   const current = path.at(-1) ?? word;
   const key = normalizeString(current, true);
   useEffect(() => {
     if (!isOpen || definition) return;
     let active = true;
-    getSpanishArticle(key).then(article => {
-      if (active) setResult({ key, article });
+    getDictionaryArticle(key, language).then(async article => {
+      const lemmas = !article && language === 'ca' ? await getCatalanLemmas(key) : undefined;
+      if (active) setResult({ key, article, lemmas });
     }).catch(() => {
       if (active) setResult({ key, failed: true });
     });
     return () => { active = false; };
-  }, [key, isOpen, definition, attempt]);
+  }, [key, isOpen, definition, attempt, language]);
   if (!isOpen) return null;
 
   const article = result?.key === key ? result.article : undefined;
@@ -33,8 +38,8 @@ export default function DefinitionModal({ word, definition, isOpen, onClose }: D
     Object.values(groups).flatMap(group => group.p)) : []);
 
   return (
-    <PaperDialog className="definition-modal" title={current} onDismiss={onClose} showClose>
-      {path.length > 0 && <button className="lemma-link" onClick={() => setPath(path.slice(0, -1))}>← Volver a {path.at(-2) ?? word}</button>}
+    <PaperDialog className="definition-modal" title={ca ? getCatalanSpellings(current).join(' / ') : current} onDismiss={onClose} showClose>
+      {path.length > 0 && <button className="lemma-link" onClick={() => setPath(path.slice(0, -1))}>← {t('dictionary.back')} {path.at(-2) ?? word}</button>}
       {definition ? <p className="definition-text">{definition}</p> : article ? <>
         {Object.entries(article).map(([spelling, groups]) => <section key={spelling} className="dictionary-entry">
           <h3>{spelling}</h3>
@@ -48,12 +53,18 @@ export default function DefinitionModal({ word, definition, isOpen, onClose }: D
             </span>)}</p>}
           </div>)}
         </section>)}
-        <footer className="dictionary-credit">Adaptado de Wikcionario. {Array.from(sources).map(source =>
-          <a key={source} href={'https://es.wiktionary.org/wiki/' + encodeURIComponent(source) + '#Español'} target="_blank" rel="noreferrer">{source}</a>)}
-          <a href={import.meta.env.BASE_URL + SPANISH_PACKAGE + 'FUENTES.txt'} target="_blank" rel="noreferrer">Créditos y licencia CC BY-SA 4.0</a>
+        <footer className="dictionary-credit">{t('dictionary.adapted')} {Array.from(sources).map(source =>
+          <a key={source} href={(ca ? 'https://ca.wiktionary.org/wiki/' : 'https://es.wiktionary.org/wiki/') + encodeURIComponent(source) + (ca ? '#Català' : '#Español')} target="_blank" rel="noreferrer">{source}</a>)}
+          <a href={import.meta.env.BASE_URL + (ca ? 'ca/fitxes-1/FONTS.txt' : SPANISH_PACKAGE + 'FUENTES.txt')} target="_blank" rel="noreferrer">{t('dictionary.credits')} CC BY-SA 4.0</a>
         </footer>
-      </> : result?.key === key && result.failed ? <p role="alert">No se pudo cargar la ficha. <button className="lemma-link" onClick={() => { setResult(undefined); setAttempt(attempt + 1); }}>Reintentar</button></p>
-        : <p className="definition-text" role="status">{article === null ? 'Esta palabra no tiene ficha en esta edición del diccionario.' : 'Consultando el diccionario…'}</p>}
+      </> : result?.key === key && result.failed ? <p role="alert">{t('dictionary.error')} <button className="lemma-link" onClick={() => { setResult(undefined); setAttempt(attempt + 1); }}>{t('common.retry')}</button></p>
+        : article === null && result?.lemmas?.length ? <>
+          <p>Forma de {result.lemmas.map((lemma, i) => <span key={lemma}>{i > 0 && ', '}
+            {[word, ...path].some(w => normalizeString(w, true) === normalizeString(lemma, true))
+              ? lemma : <button className="lemma-link" onClick={() => setPath([...path, lemma])}>{lemma}</button>}
+          </span>)}</p>
+          <footer className="dictionary-credit"><a href={import.meta.env.BASE_URL + 'ca/LEXIC.txt'}>Lèxic de Softcatalà</a></footer>
+        </> : <p className="definition-text" role="status">{article === null ? t('dictionary.missing') : t('dictionary.loading')}</p>}
     </PaperDialog>
   );
 }

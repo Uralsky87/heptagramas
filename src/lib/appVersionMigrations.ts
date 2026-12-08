@@ -1,7 +1,9 @@
 import type { PlayerState } from '../types';
 import { APP_VERSION } from './appInfo';
 
-const LAST_APP_VERSION_KEY = 'heptagramas_last_app_version';
+import { isCatalan } from './edition';
+
+const LAST_APP_VERSION_KEY = isCatalan ? 'palabrarium_ca_last_app_version' : 'heptagramas_last_app_version';
 const RUNTIME_CACHE_NAMES_TO_CLEAR = ['game-text-assets'];
 const ACTIVE_THEME_ALLOWLIST = new Set(['default']);
 

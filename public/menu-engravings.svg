@@ -42,13 +42,22 @@
     </symbol>
     <symbol id="atlas" viewBox="0 0 480 144">
       <path fill="#584c3b" d="M0 0h480v144H0z"/><path d="m0 0 197 0L60 144H0Z" fill="#756348"/><path fill="url(#timber)" d="M0 0h480v144H0z"/>
-      <path d="m16 45 100-31 80 13 81-15 46 92-91 29-96-11-77 20Z" fill="#463e31"/><path d="m9 40 104-31 81 13 82-15 43 90-91 29-97-11-80 22Z" fill="#ddc79e"/>
-      <path d="m12 41 100-29 17 99-77 21Z" fill="#ead7af"/><path d="m113 12 81 13 32 98-94-12Z" fill="#d9c397"/><path d="m197 24 78-14 40 85-86 27Z" fill="#e8d5af"/>
-      <path d="M39 48q48-25 76-11c21 10 14 29 56 33s68-16 101-9l15 28q-48-20-94 2-42 21-80-9T49 72Z" fill="#94a998"/>
-      <g fill="none" stroke="#a79572" stroke-width="1.2"><path d="M35 44q35-17 63-17m-53 53q39-8 53 5t27 16m24-60q15-9 24-2m45 6q14-17 39-16m-28 15q12-8 21-8m-19 69q23-13 36-12"/></g>
-      <g fill="#7e8d70"><path d="m63 102 8-14 8 11 5-8 9 11Zm88-50 7-13 8 11 7-9 7 13Zm78-7 7-13 7 11 6-6 7 9Z"/></g><path d="M69 56q33-11 60 9t47 15 61-19" fill="none" stroke="#a76146" stroke-width="2" stroke-dasharray="4 4"/><circle cx="69" cy="56" r="3" fill="#aa6346"/>
+      <defs><path id="atlas-paper" d="M9 40 113 9 194 22 276 7 319 97 228 126 131 115 51 137Z"/></defs>
+      <use href="#atlas-paper" transform="translate(4 5)" fill="#463e31"/>
+      <use href="#atlas-paper" fill="#ead7af"/>
+      <path d="M18 51 Q78 23 117 35 Q151 72 209 65 Q252 43 292 51 L303 76 Q262 68 216 89 Q162 102 123 64 Q90 42 29 76Z" fill="#94a998"/>
+      <g fill="none" stroke="#a79572" stroke-width="1.2" stroke-linecap="round">
+        <path d="M31 40 Q68 24 99 23 M45 81 Q78 66 98 78 T125 97 M222 101 Q243 89 258 88"/>
+      </g>
+      <g fill="#7e8d70">
+        <path d="m63 103 8-14 8 11 5-8 9 11Z M151 50l7-13 8 11 6-8 8 13Z M227 44l8-14 8 10 5-7 9 10Z"/>
+      </g>
+      <path d="M61 49 Q96 35 120 49 Q159 88 212 77 Q247 61 276 62" fill="none" stroke="#a76146" stroke-width="2" stroke-dasharray="4 4"/>
+      <circle cx="61" cy="49" r="3" fill="#a76146"/>
+      <path d="M113 9 194 22 228 126 131 115Z" fill="#806746" opacity=".16"/>
       <g transform="translate(301 83) rotate(15)"><ellipse cx="3" cy="6" rx="44" ry="40" fill="#65573e" opacity=".6"/><circle cy="-44" r="6" fill="none" stroke="#d2ac70" stroke-width="3"/><circle r="41" fill="#b08b58" stroke="#755d41" stroke-width="2"/><circle r="36" fill="#dfc897"/><circle r="32" fill="#465f54"/><circle r="28" fill="none" stroke="#a2aa85" stroke-width=".8"/>
-      <path d="M0-29v6m0 46v6m-29-29h6m46 0h6M-20-20l4 4m32 32 4 4m0-40-4 4m-32 32-4 4" stroke="#dbceaa" stroke-width="1.7"/><path d="m9-24-2 31-17 18 3-32Z" fill="#d0bb92"/><path d="m9-24-9 24-7-7Z" fill="#e5a377"/><path d="m9-24-2 31-7-7Z" fill="#a76046"/><circle r="3" fill="#e8d8ae"/></g>
+      <path d="M0-29v6 M0 29v-6 M-29 0h6 M29 0h-6 M-20-20l4 4 M20 20l-4-4 M20-20l-4 4 M-20 20l4-4" stroke="#dbceaa" stroke-width="1.7"/>
+      <g transform="rotate(22)"><path d="M0-26 7 0 0 26-7 0Z" fill="#d0bb92"/><path d="M-7 0 0-26 7 0Z" fill="#e5a377"/><path d="M0-26 7 0H0Z" fill="#a76046"/></g><circle r="3" fill="#e8d8ae"/></g>
       <path d="m362 11 80-8 13 56-77 12Z" fill="#344b41"/><path d="m367 15 71-8 10 47-68 12Z" fill="none" stroke="#a69d78"/><path d="m378 25 47-6m-44 12 33-4" stroke="#bdb38d" stroke-width="2"/><path d="m367 114 64-43 5 5-67 42-12 3Z" fill="#c0935e"/><path d="m357 121 12-3-3-4Z" fill="#e6cfa4"/><path d="m357 121 5-4 1 2Z" fill="#413c32"/><use href="#print"/>
     </symbol>
     <symbol id="garden" viewBox="0 0 480 144">

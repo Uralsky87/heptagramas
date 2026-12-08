@@ -19,6 +19,8 @@ import InitialLoadingScreen from './components/InitialLoadingScreen';
 import { useUpdateChecker } from './lib/useUpdateChecker';
 import { useLanguage } from './contexts/useLanguage';
 import type { Puzzle } from './types';
+import { edition, isCatalan } from './lib/edition';
+import { getCatalanDictionary } from './lib/catalanDictionary';
 import { getSpanishDictionary, type SpanishVersion } from './lib/spanishLexicon';
 import { spanishClassicBoards } from './lib/spanishCatalog';
 import type { DictionaryData } from './lib/dictionary';
@@ -42,6 +44,7 @@ if (import.meta.env.DEV) {
 type Screen = 'home' | 'daily' | 'daily-game' | 'classic' | 'classic-game' | 'exotic' | 'exotic-play' | 'events' | 'event-detail' | 'event-game' | 'special' | 'special-game' | 'settings';
 
 interface AppHistoryState {
+  edition?: 'ca' | 'es';
   screen: Screen;
   dailyDateKey?: string;
   classicPuzzleId?: string;
@@ -55,7 +58,7 @@ export default function App() {
   const [selectedClassicPuzzle, setSelectedClassicPuzzle] = useState<Puzzle | null>(null);
   const [selectedDailyDateKey, setSelectedDailyDateKey] = useState<string | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-  const [loadedDictionary, setDictionary] = useState<{version: SpanishVersion; data: DictionaryData} | null>(null);
+  const [loadedDictionary, setDictionary] = useState<{version: SpanishVersion | 'ca1'; data: DictionaryData} | null>(null);
   const [dictionaryLoadError, setDictionaryLoadError] = useState<string | null>(null);
   const [startupError, setStartupError] = useState<string | null>(null);
   const [puzzles, setPuzzles] = useState<Puzzle[] | null>(null);
@@ -90,7 +93,7 @@ export default function App() {
   const puzzleId = dailySession?.puzzleId ?? selectedClassicPuzzle?.id;
   const modernBoard = (currentScreen === 'daily-game' || currentScreen === 'classic-game') && puzzleId?.startsWith('es1-');
   const modernExotic = currentScreen === 'exotic' || (currentScreen === 'exotic-play' && loadExoticsRun()?.lexicon === 'es1');
-  const version: SpanishVersion = modernBoard || modernExotic ? 'es1' : 'legacy';
+  const version = isCatalan ? 'ca1' : modernBoard || modernExotic ? 'es1' : 'legacy';
   const dictionary = loadedDictionary?.version === version ? loadedDictionary.data : null;
 
   const cleanupLocalDevCaches = async () => {
@@ -123,7 +126,7 @@ export default function App() {
 
   const updateScreenFromHistory = useCallback((historyState: AppHistoryState | null) => {
     cancelEventEntry();
-    const nextScreen = historyState?.screen ?? 'home';
+    const nextScreen = historyState?.edition && historyState.edition !== edition ? 'home' : historyState?.screen ?? 'home';
 
     setCurrentScreen(nextScreen);
 
@@ -204,7 +207,7 @@ export default function App() {
   }, [cancelEventEntry, puzzles]);
 
   const pushHistoryState = (state: AppHistoryState) => {
-    window.history.pushState(state, '');
+    window.history.pushState({ ...state, edition }, '');
   };
 
   const goBackOrFallback = (fallbackState: AppHistoryState) => {
@@ -227,7 +230,7 @@ export default function App() {
         await openDatabase();
 
         // Migrar datos de localStorage si es necesario
-        await migrateFromLocalStorage();
+        if (!isCatalan) await migrateFromLocalStorage();
 
         // Cargar playerState
         const storedPlayerState = await getPlayerState();
@@ -259,12 +262,26 @@ export default function App() {
         console.log('[App] Almacenamiento inicializado');
       } catch (error) {
         console.error('[App] Error al inicializar:', error);
-        setStartupError('No se pudo preparar el almacenamiento de tus partidas.');
+        setStartupError(t('app.storage_error'));
       }
     }
 
     initialize();
-  }, []);
+  }, [t]);
+
+  const restoredRoute = useRef(false);
+  useEffect(() => {
+    if (!isCatalan || !isHydrated || !puzzles || restoredRoute.current) return;
+    restoredRoute.current = true;
+    const route = history.state;
+    if (route?.screen === 'ca-daily' && /^\d{4}-\d{2}-\d{2}$/.test(route.caDate)) {
+      const converted = { screen: 'daily-game', dailyDateKey: route.caDate, edition } as const;
+      history.replaceState(converted, '');
+      updateScreenFromHistory(converted);
+    } else if (route?.edition === edition) {
+      updateScreenFromHistory(route);
+    }
+  }, [isHydrated, puzzles, updateScreenFromHistory]);
 
   // Manejar el botón "atrás" del navegador/móvil
   useEffect(() => {
@@ -285,7 +302,7 @@ export default function App() {
     if (!screenNeedsDictionary || !isHydrated || !puzzles) return;
     let active = true;
     setDictionaryLoadError(null);
-    getSpanishDictionary(version).then(data => {
+    (version === 'ca1' ? getCatalanDictionary() : getSpanishDictionary(version)).then(data => {
       if (active) setDictionary({ version, data });
     }).catch(error => {
       if (active) setDictionaryLoadError(error instanceof Error ? error.message : 'Error desconocido');
@@ -300,14 +317,18 @@ export default function App() {
 
     async function loadPuzzlesByLanguage() {
       try {
-        console.log('[App] Cargando puzzles en español');
+        if (isCatalan) {
+          const { catalanPuzzles } = await import('./lib/catalanCatalog');
+          if (!isCancelled) setPuzzles(catalanPuzzles);
+          return;
+        }
         const module = await import('./data/puzzles.json');
         if (!isCancelled) {
           setPuzzles([...(module.default as Puzzle[]), ...spanishClassicBoards]);
         }
       } catch (error) {
         console.error('[App] Error al cargar puzzles:', error);
-        if (!isCancelled) setStartupError('No se pudieron cargar los heptagramas.');
+        if (!isCancelled) setStartupError(t('app.catalog_error'));
       }
     }
 
@@ -316,9 +337,9 @@ export default function App() {
     return () => {
       isCancelled = true;
     };
-  }, []);
+  }, [t]);
 
-  const loadError = startupError ?? (screenNeedsDictionary && dictionaryLoadError ? `No se pudo cargar el diccionario. ${dictionaryLoadError}` : null);
+  const loadError = startupError ?? (screenNeedsDictionary && dictionaryLoadError ? `${t('dictionary.load_error')} ${dictionaryLoadError}` : null);
   useEffect(() => {
     if ((isHydrated && puzzles) || loadError) onEditionReady?.();
   }, [isHydrated, puzzles, loadError, onEditionReady]);
@@ -332,7 +353,7 @@ export default function App() {
           onUpdate={handleUpdate}
         />
         <InitialLoadingScreen error message={loadError}>
-          <button onClick={() => window.location.reload()}>Volver a cargar</button>
+          <button onClick={() => window.location.reload()}>{t('common.reload')}</button>
         </InitialLoadingScreen>
       </>
     );
@@ -396,7 +417,7 @@ export default function App() {
       const canOpen = await prepareEventEntry(event, { startNew: play, signal: controller.signal });
       if (controller.signal.aborted) return;
       if (!canOpen) {
-        setEventEntry({ eventId, play, error: 'Este evento no está activo y no hay una partida empezada para esta temporada.' });
+        setEventEntry({ eventId, play, error: t('app.event_inactive') });
         return;
       }
 
@@ -409,7 +430,7 @@ export default function App() {
     } catch (error) {
       if (controller.signal.aborted) return;
       console.error('[App] No se pudo abrir el evento:', error);
-      setEventEntry({ eventId, play, error: 'No se pudo abrir el evento. Reintenta para continuar.' });
+      setEventEntry({ eventId, play, error: t('app.event_error') });
     } finally {
       if (eventEntryController.current === controller) eventEntryController.current = null;
     }
@@ -462,11 +483,11 @@ export default function App() {
 
   if (eventEntry) {
     screenContent = (
-      <InitialLoadingScreen message={eventEntry.error ?? 'Cargando tu progreso…'} error={Boolean(eventEntry.error)}>
+      <InitialLoadingScreen message={eventEntry.error ?? t('game.loading_progress')} error={Boolean(eventEntry.error)}>
         {eventEntry.error && (
-          <button onClick={() => { void openEvent(eventEntry.eventId, eventEntry.play); }}>Reintentar</button>
+          <button onClick={() => { void openEvent(eventEntry.eventId, eventEntry.play); }}>{t('common.retry')}</button>
         )}
-        <button onClick={cancelEventEntry}>Volver</button>
+        <button onClick={cancelEventEntry}>{t('common.back')}</button>
       </InitialLoadingScreen>
     );
   } else if (currentScreen === 'home') {

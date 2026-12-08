@@ -2,21 +2,16 @@
  * Export/Import de datos en formato JSON
  */
 
+import { openDatabase } from './db';
+import { edition, isCatalan } from '../lib/edition';
 import type { ExportData } from './types';
 import {
   getPlayerState,
-  setPlayerState,
   getSettings,
-  setSettings,
   getExoticsRunState,
-  setExoticsRunState,
   getDailySessions,
-  setDailySessions,
   listDailyProgress,
-  setDailyProgress,
   listClassicProgress,
-  setClassicProgress,
-  clearAllData,
 } from './api';
 import { SAVE_VERSION } from './types';
 import { flushPendingWrites } from '../lib/storageAdapter';
@@ -53,6 +48,7 @@ export async function exportToJson(): Promise<ExportData> {
 
   return {
     schema: 'heptagramas-save',
+    edition,
     saveVersion: SAVE_VERSION,
     exportedAt: Date.now(),
     data: {
@@ -80,7 +76,7 @@ export async function downloadExportJson(): Promise<void> {
     // Generar nombre con timestamp
     const now = new Date();
     const timestamp = now.toISOString().replace(/[:.]/g, '-').slice(0, -5);
-    const filename = `heptagramas-backup-${timestamp}.json`;
+    const filename = `heptagramas-${edition}-backup-${timestamp}.json`;
     
     // Crear link temporal y disparar descarga
     const url = URL.createObjectURL(blob);
@@ -106,34 +102,42 @@ export async function downloadExportJson(): Promise<void> {
 /**
  * Valida que el JSON tenga la estructura correcta
  */
-function validateImportData(data: unknown): data is ExportData {
+function validateImportData(data: unknown): asserts data is ExportData {
   if (!data || typeof data !== 'object') {
-    throw new Error('Datos inválidos: no es un objeto');
+    throw new Error(isCatalan ? 'El fitxer no conté cap còpia de seguretat.' : 'Datos inválidos: no es un objeto');
   }
 
   const record = data as Record<string, unknown>;
 
+  if ((record.edition ?? 'es') !== edition) {
+    throw new Error(edition === 'ca' ? 'La còpia pertany a una altra edició.' : 'La copia pertenece a otra edición.');
+  }
   if (record.schema !== 'heptagramas-save') {
-    throw new Error(`Schema inválido: esperado "heptagramas-save", recibido "${String(record.schema)}"`);
+    throw new Error(isCatalan ? 'Format de còpia desconegut.' : `Schema inválido: esperado "heptagramas-save", recibido "${String(record.schema)}"`);
   }
 
   if (typeof record.saveVersion !== 'number') {
-    throw new Error('Falta saveVersion o no es un número');
+    throw new Error(isCatalan ? 'Falta la versió de la còpia.' : 'Falta saveVersion o no es un número');
   }
 
   const nestedData = record.data;
 
   if (!nestedData || typeof nestedData !== 'object') {
-    throw new Error('Falta campo "data"');
+    throw new Error(isCatalan ? 'La còpia és incompleta.' : 'Falta campo "data"');
   }
 
   const dataRecord = nestedData as Record<string, unknown>;
 
   if (!dataRecord.playerState || typeof dataRecord.playerState !== 'object') {
-    throw new Error('Falta campo "data.playerState"');
+    throw new Error(isCatalan ? 'La còpia és incompleta.' : 'Falta campo "data.playerState"');
   }
 
-  return true;
+  const player = dataRecord.playerState as Record<string, unknown>;
+  if (!player.settings || typeof player.settings !== 'object' || typeof player.xpTotal !== 'number'
+    || (dataRecord.daily !== undefined && !Array.isArray(dataRecord.daily))
+    || (dataRecord.classic !== undefined && !Array.isArray(dataRecord.classic))) {
+    throw new Error(isCatalan ? 'La còpia és incompleta.' : 'La copia está incompleta.');
+  }
 }
 
 /**
@@ -156,61 +160,37 @@ export async function importFromJson(
     // Modo replace: borrar todo y cargar nuevo
     if (mode === 'replace') {
       await flushPendingWrites();
-      console.log('[Import] Borrando datos existentes...');
-      await clearAllData();
-
-      // Importar playerState
-      if (data.data.playerState) {
-        console.log('[Import] Importando playerState...');
-        await setPlayerState(data.data.playerState);
-      }
-
-      // Importar settings (si existe)
-      if (data.data.settings) {
-        console.log('[Import] Importando settings...');
-        await setSettings(data.data.settings);
-      }
-
-      // Importar exoticsRunState
-      if (data.data.exoticsRunState) {
-        console.log('[Import] Importando exoticsRunState...');
-        await setExoticsRunState(data.data.exoticsRunState);
-      }
-
-      // Importar dailySessions (compatibilidad)
-      if (data.data.dailySessions) {
-        console.log('[Import] Importando dailySessions...');
-        await setDailySessions(data.data.dailySessions);
-      }
-
-      // Importar daily progress
-      if (Array.isArray(data.data.daily)) {
-        console.log(`[Import] Importando ${data.data.daily.length} días...`);
-        for (const progress of data.data.daily) {
-          await setDailyProgress(progress);
+      const days = data.data.daily ?? [];
+      const classics = data.data.classic ?? [];
+      const db = await openDatabase();
+      const tx = db.transaction(['kv', 'progress_daily', 'progress_classic'], 'readwrite');
+      try {
+        const kv = tx.objectStore('kv');
+        const daily = tx.objectStore('progress_daily');
+        const classic = tx.objectStore('progress_classic');
+        await Promise.all([kv.clear(), daily.clear(), classic.clear()]);
+        for (const key of ['playerState', 'settings', 'exoticsRunState', 'dailySessions'] as const) {
+          const value = data.data[key];
+          if (value) await kv.put({ key, value, updatedAt: Date.now() });
         }
+        for (const record of days) await daily.put(record);
+        for (const record of classics) await classic.put(record);
+        await tx.done;
+      } catch (error) {
+        try { tx.abort(); } catch { /* IndexedDB may already have aborted. */ }
+        await tx.done.catch(() => {});
+        throw error;
       }
-
-      // Importar classic progress
-      if (Array.isArray(data.data.classic)) {
-        console.log(`[Import] Importando ${data.data.classic.length} puzzles clásicos...`);
-        for (const progress of data.data.classic) {
-          await setClassicProgress(progress);
-        }
-      }
-
-      console.log('[Import] ✓ Importación completada');
-      return {
-        success: true,
-        message: `Datos importados correctamente (${data.data.daily?.length || 0} días, ${data.data.classic?.length || 0} clásicos)`,
-      };
+      return { success: true, message: isCatalan
+        ? `Dades importades (${days.length} diaris i ${classics.length} partides de clàssics i especials).`
+        : `Datos importados correctamente (${days.length} días, ${classics.length} clásicos)` };
     }
 
     return { success: false, message: 'Modo de importación no soportado' };
   } catch (error) {
     console.error('[Import] Error:', error);
     const message = error instanceof Error ? error.message : 'Error desconocido';
-    return { success: false, message: `Error al importar: ${message}` };
+    return { success: false, message: isCatalan ? `Error d’importació: ${message}` : `Error al importar: ${message}` };
   }
 }
 

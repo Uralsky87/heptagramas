@@ -11,8 +11,11 @@ import GameMark from './icons/GameMark';
 import UnifiedFeedback from './UnifiedFeedback';
 import type { Puzzle, PuzzleProgress } from '../types';
 import { validateWord, isSuperHepta } from '../lib/validateWord';
+import { catalanKey } from '../lib/catalanLexicon';
+import { getCatalanSpellings } from '../lib/catalanDictionary';
 import { normalizeWord } from '../lib/normalizeWord';
 import {
+  recordCatalanDailyWord,
   loadPuzzleProgress,
   savePuzzleProgress,
   preloadPuzzleProgress,
@@ -56,7 +59,7 @@ export default function Game({
   dailyDateKey,
   eventConfig,
 }: GameProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [currentPuzzle, setCurrentPuzzle] = useState<Puzzle>(initialPuzzle);
   const [foundWords, setFoundWords] = useState<string[]>([]);
   const [score, setScore] = useState<number>(0);
@@ -75,6 +78,7 @@ export default function Game({
   const [progressLoadError, setProgressLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const heptagramRef = useRef<HeptagramBoardHandle>(null);
+  const wordInputRef = useRef<HTMLInputElement>(null);
   const {
     banner,
     dismissBanner,
@@ -98,10 +102,10 @@ export default function Game({
   const isHalloweenEvent = activeEventConfig?.theme === 'halloween';
   const seasonalPage = isHalloweenEvent || isChristmasEvent ? `special-game-theme-${activeEventConfig?.theme}` : '';
   const hasEventGift = isChristmasEvent || isHalloweenEvent;
-  const eventRewardTitle = isHalloweenEvent ? 'Un regalo entre las sombras' : isChristmasEvent ? 'Regalo navideño' : 'Recompensa veraniega';
-  const eventRewardOpenedTitle = isChristmasEvent || isHalloweenEvent ? 'Regalo abierto' : 'Recompensa desbloqueada';
-  const eventRewardOpenText = hasEventGift ? 'Abre el regalo' : 'Abre la recompensa';
-  const eventRewardUnlockText = hasEventGift ? 'desbloquear el regalo' : 'desbloquear la recompensa';
+  const eventRewardTitle = isHalloweenEvent ? t('events.shadow_gift') : isChristmasEvent ? t('events.winter_gift') : t('events.summer_reward');
+  const eventRewardOpenedTitle = isChristmasEvent || isHalloweenEvent ? t('events.gift_opened') : t('events.reward_unlocked');
+  const eventRewardOpenText = hasEventGift ? t('events.open_gift') : t('events.open_reward');
+  const eventRewardUnlockText = hasEventGift ? t('events.unlock_gift') : t('events.unlock_reward');
   const activeAllowMissingCenterWords = [
     ...(activeEventConfig?.allowMissingCenterWords ?? []),
     ...(isEventExtraLetterUnlocked ? activeEventConfig?.unlockedAllowMissingCenterWords ?? [] : []),
@@ -140,7 +144,7 @@ export default function Game({
       ...(isEventExtraLetterUnlocked ? activeEventConfig?.unlockedExtraSolutions ?? [] : []),
     ];
     const solutions = extraSolutions.length > 0
-      ? Array.from(new Set([...baseSolutions, ...extraSolutions])).sort((a, b) => a.localeCompare(b, 'es'))
+      ? Array.from(new Set([...baseSolutions, ...extraSolutions])).sort((a, b) => a.localeCompare(b, language))
       : baseSolutions;
 
     if (import.meta.env.DEV) {
@@ -148,7 +152,7 @@ export default function Game({
     }
 
     return solutions;
-  }, [activeEventConfig, currentPuzzle, dictionary, eventExtraLetter, isEventExtraLetterUnlocked]);
+  }, [activeEventConfig, currentPuzzle, dictionary, eventExtraLetter, isEventExtraLetterUnlocked, language]);
 
   useEffect(() => {
     let cancelled = false;
@@ -166,7 +170,9 @@ export default function Game({
         const progress = loadPuzzleProgress(progressId);
         setFoundWords(progress?.foundWords ?? []);
         setScore(progress?.score ?? 0);
-        setAchievements({ superHeptaWords: progress?.superHeptaWords ?? [] });
+        setAchievements({ superHeptaWords: mode === 'daily'
+          ? (progress?.foundWords ?? []).filter(word => isSuperHepta(word, currentPuzzle))
+          : progress?.superHeptaWords ?? [] });
         setEventExtraLetter(progress?.exoticLetter ?? null);
         setClickedWord('');
         setHasProgressChanges(false);
@@ -175,17 +181,17 @@ export default function Game({
       } catch (error) {
         if (cancelled) return;
         console.error('[Game] No se pudo cargar el progreso:', error);
-        setProgressLoadError('No se pudo cargar tu progreso. Reintenta para continuar.');
+        setProgressLoadError(t('game.progress_error'));
       }
     }
 
     void loadProgress();
 
     return () => { cancelled = true; };
-  }, [loadAttempt, progressId]);
+  }, [loadAttempt, progressId, mode, currentPuzzle, t]);
 
   const savePuzzleProgressState = useCallback(() => {
-    if (!isProgressReady || !hasProgressChanges) return;
+    if (!isProgressReady || !hasProgressChanges || (language === 'ca' && mode === 'daily')) return;
 
     const now = new Date().toISOString();
     const progress: PuzzleProgress = {
@@ -197,7 +203,7 @@ export default function Game({
       exoticLetter: eventExtraLetter ?? undefined,
     };
     savePuzzleProgress(progressId, progress, currentPuzzle.id);
-  }, [achievements.superHeptaWords, currentPuzzle.id, eventExtraLetter, foundWords, hasProgressChanges, isProgressReady, loadedProgress, progressId, score]);
+  }, [achievements.superHeptaWords, currentPuzzle.id, eventExtraLetter, foundWords, hasProgressChanges, isProgressReady, loadedProgress, progressId, score, language, mode]);
 
   useEffect(() => {
     if (foundWords.length > 0 || score > 0) {
@@ -234,14 +240,14 @@ export default function Game({
       if (group) group.push(word);
       else groups.set(word.length, [word]);
     }
-    for (const group of groups.values()) group.sort((a, b) => a.localeCompare(b, 'es'));
+    for (const group of groups.values()) group.sort((a, b) => a.localeCompare(b, language));
     return [...groups].sort(([a], [b]) => a - b);
-  }, [isPastDaily, showAnswers, puzzleSolutions]);
+  }, [isPastDaily, showAnswers, puzzleSolutions, language]);
 
   const renderWordWithCenter = (word: string, center: string) => {
     const centerLower = center.toLowerCase();
     return word.split('').map((char, index) =>
-      char.toLowerCase() === centerLower ? (
+      (language === 'ca' ? catalanKey(char) : char.toLowerCase()) === centerLower ? (
         <strong key={`${word}-${index}`}>{char}</strong>
       ) : (
         <span key={`${word}-${index}`}>{char}</span>
@@ -250,6 +256,7 @@ export default function Game({
   };
 
   const handleLetterClick = (letter: string) => {
+    if (savingDaily.current) return false;
     dismissBanner();
     setClickedWord((prev) => prev + letter.toLowerCase());
   };
@@ -271,7 +278,7 @@ export default function Game({
 
     setEventExtraLetter(eventUnlockLetter);
     setHasProgressChanges(true);
-    setMessage(`¡${eventRewardOpenedTitle}! Nueva letra: ${eventUnlockLetter.toUpperCase()}`);
+    setMessage(t('events.gift_letter', eventRewardOpenedTitle, eventUnlockLetter.toUpperCase()));
     setMessageTone('success');
   };
 
@@ -289,8 +296,9 @@ export default function Game({
     return () => clearTimeout(timer);
   }, [message, resetFeedbackTone]);
 
-  const handleSubmit = (word: string) => {
-    if (!isProgressReady) return;
+  const savingDaily = useRef(false);
+  const handleSubmit = async (word: string) => {
+    if (!isProgressReady || savingDaily.current) return;
 
     const result = validateWord(
       word,
@@ -304,7 +312,10 @@ export default function Game({
 
     if (!result.ok) {
       const feedbackIntent = buildValidationFeedbackIntent(result, t);
-      setMessage(result.reason || 'Error desconocido');
+      setMessage(result.code === 'too-short' ? t('game.min_letters', currentPuzzle.minLen ?? 3)
+        : result.code === 'missing-central' ? t('game.must_contain', currentPuzzle.center.toUpperCase())
+        : result.code === 'invalid-letters' ? t('game.only_puzzle_letters')
+        : result.code === 'already-found' ? t('game.already_found_word') : t('game.not_in_dictionary'));
       setMessageTone(feedbackIntent.detailTone);
       triggerFeedback(feedbackIntent, { soundEnabled: playerState.settings.soundEnabled });
       setClickedWord('');
@@ -321,16 +332,33 @@ export default function Game({
     }
 
     const normalized = normalizeWord(word);
-    setHasProgressChanges(true);
-    setFoundWords((prev) => [...prev, normalized].sort());
+    let wordXP = normalized.length;
+    if (language === 'ca' && mode === 'daily' && dailyDateKey) {
+      savingDaily.current = true;
+      try {
+        const saved = await recordCatalanDailyWord(dailyDateKey, currentPuzzle, normalized);
+        setFoundWords(saved.found);
+        setAchievements({ superHeptaWords: saved.found.filter(w => isSuperHepta(w, currentPuzzle)) });
+        wordXP = saved.earned;
+        if (!wordXP) {
+          triggerFeedback(buildValidationFeedbackIntent({ ok: false, code: 'already-found' }, t));
+          setClickedWord('');
+          return;
+        }
+      } catch {
+        setMessage(t('game.save_error'));
+        setMessageTone('error');
+        return;
+      } finally { savingDaily.current = false; }
+    } else {
+      setHasProgressChanges(true);
+      setFoundWords((prev) => [...prev, normalized].sort());
+      const newXP = playerState.xpTotal + wordXP;
+      playerState.xpTotal = newXP;
+      playerState.level = calculateLevel(newXP);
+      savePlayerState(playerState);
+    }
     setClickedWord('');
-
-    const wordXP = normalized.length;
-    const oldXP = playerState.xpTotal;
-    const newXP = oldXP + wordXP;
-    playerState.xpTotal = newXP;
-    playerState.level = calculateLevel(newXP);
-    savePlayerState(playerState);
 
     const isSH = isSuperHepta(normalized, currentPuzzle);
 
@@ -341,13 +369,13 @@ export default function Game({
         }
         return prev;
       });
-      setMessage('¡SuperHepta! Has usado todas las letras.');
+      setMessage(t('game.super_message'));
     } else {
       setMessage('');
     }
 
     const successIntent = buildSuccessFeedbackIntent(isSH ? 'superhepta' : 'correct');
-    successIntent.bannerText = normalized.toUpperCase();
+    successIntent.bannerText = (language === 'ca' ? getCatalanSpellings(normalized)[0] : normalized).toUpperCase();
     successIntent.reward = `+${wordXP} XP`;
     setMessageTone(successIntent.detailTone);
     triggerFeedback(successIntent, { soundEnabled: playerState.settings.soundEnabled });
@@ -355,14 +383,14 @@ export default function Game({
 
   if (!isProgressReady) {
     return (
-      <InitialLoadingScreen message={progressLoadError ?? 'Cargando tu progreso…'} error={Boolean(progressLoadError)}>
+      <InitialLoadingScreen message={progressLoadError ?? t('game.loading_progress')} error={Boolean(progressLoadError)}>
         {progressLoadError && (
           <button onClick={() => {
             setProgressLoadError(null);
             setLoadAttempt((attempt) => attempt + 1);
-          }}>Reintentar</button>
+          }}>{t('common.retry')}</button>
         )}
-        <button onClick={onBack}>Volver</button>
+        <button onClick={onBack}>{t('common.back')}</button>
       </InitialLoadingScreen>
     );
   }
@@ -383,7 +411,7 @@ export default function Game({
           <p className="puzzle-title">{currentPuzzle.title}</p>
           {mode === 'classic' && (
             <button className="btn-change-puzzle" onClick={() => setShowPuzzleSelector(true)}>
-              <GameMark kind="pages" /> Cambiar
+              <GameMark kind="pages" /> {t('game.change_puzzle')}
             </button>
           )}
         </div>
@@ -392,6 +420,7 @@ export default function Game({
       <HeptagramBoardSvg
         key={boardKey}
         ref={heptagramRef}
+        wordInputRef={wordInputRef}
         center={currentPuzzle.center}
         outer={shuffledOuter}
         onLetterClick={handleLetterClick}
@@ -401,10 +430,11 @@ export default function Game({
         extraLetterIndices={extraLetterIndices}
       >
         <UnifiedFeedback signal={banner} onAnimationEnd={dismissBanner}
-          hint={activeAllowMissingCenterWords.length ? undefined : 'Incluye siempre la letra central.'} />
+          hint={activeAllowMissingCenterWords.length ? undefined : t('game.center_hint')} />
       </HeptagramBoardSvg>
 
       <WordInput
+        inputRef={wordInputRef}
         onSubmit={handleSubmit}
         message={message}
         messageTone={messageTone === 'neutral' ? feedbackTone : messageTone}
@@ -426,18 +456,18 @@ export default function Game({
             <h2>{isEventExtraLetterUnlocked ? eventRewardOpenedTitle : eventRewardTitle}</h2>
             <p>
               {isEventExtraLetterUnlocked
-                ? `La letra ${eventUnlockLetter.toUpperCase()} se queda desbloqueada para esta partida.`
+                ? t('events.new_tile', eventUnlockLetter.toUpperCase())
                 : canOpenEventGift
-                  ? `Has llegado a ${giftUnlockThreshold} palabras. ${eventRewardOpenText} para añadir la letra ${eventUnlockLetter.toUpperCase()}.`
-                  : `Encuentra ${wordsUntilGift} palabras más para ${eventRewardUnlockText}.`}
+                  ? t('events.goal_reached', giftUnlockThreshold, eventRewardOpenText, eventUnlockLetter.toUpperCase())
+                  : t('events.words_until', wordsUntilGift, eventRewardUnlockText)}
             </p>
             {isChristmasEvent && !isEventExtraLetterUnlocked && (
-              <progress className="winter-gift-progress" aria-label="Palabras para abrir el regalo" value={Math.min(foundWords.length, giftUnlockThreshold)} max={giftUnlockThreshold} />
+              <progress className="winter-gift-progress" aria-label={t('events.gift_progress')} value={Math.min(foundWords.length, giftUnlockThreshold)} max={giftUnlockThreshold} />
             )}
           </div>
           {canOpenEventGift && (
             <button className="event-gift-button" onClick={handleOpenEventGift}>
-              {hasEventGift ? 'Abrir regalo' : 'Abrir recompensa'}
+              {hasEventGift ? t('events.open_gift_button') : t('events.open_reward_button')}
             </button>
           )}
         </section>
@@ -446,17 +476,17 @@ export default function Game({
       {isPastDaily && (
         <div className="answers-section">
           <button className="btn-action btn-answers" aria-expanded={showAnswers} onClick={() => setShowAnswers((prev) => !prev)}>
-            {showAnswers ? 'Ocultar respuestas' : 'Ver respuestas'}
+            {showAnswers ? t('game.hide_answers') : t('game.show_answers')}
           </button>
 
           {showAnswers && (
             <div className="answers-list">
               {answerGroups.map(([length, words]) => (
                 <div key={length} className="answers-group">
-                  <div className="answers-group-title">{length} letras</div>
+                  <div className="answers-group-title">{length} {t('game.letters')}</div>
                   <div className="answers-words">
                     {words.map(word =>
-                      <button className="answers-word" key={word} onClick={() => setSelectedAnswerWord(word)}>{renderWordWithCenter(word, currentPuzzle.center)}</button>
+                      <button className="answers-word" key={word} onClick={() => setSelectedAnswerWord(word)}>{renderWordWithCenter(language === 'ca' ? getCatalanSpellings(word).join(' / ') : word, currentPuzzle.center)}</button>
                     )}
                   </div>
                 </div>
@@ -490,7 +520,7 @@ export default function Game({
         foundWords={foundWords}
         specialMissingCenterWord={activeAllowMissingCenterWords[0]}
       /> : <details className="base-stats">
-        <summary>Estadísticas del heptagrama<span className="base-stats-toggle" aria-hidden="true">+</span></summary>
+        <summary>{t('game.stats')}<span className="base-stats-toggle" aria-hidden="true">+</span></summary>
         <PuzzleStats letters={[...displayedOuter, currentPuzzle.center]} solutions={puzzleSolutions} foundWords={foundWords} showTitle={false} />
       </details>}
 

@@ -1,3 +1,5 @@
+import { isCatalan } from './edition';
+import { catalanBoardForDate, catalanBoards } from './catalanLexicon';
 import type { Puzzle } from '../types';
 import { spanishDailyBoards } from './spanishCatalog';
 import replacements from '../data/dailyReplacements2027.json';
@@ -15,6 +17,7 @@ for (const { replaces, ...board } of replacements) {
 }
 
 export function findSavedDailyPuzzle(id: string, puzzles: Puzzle[]): Puzzle | undefined {
+  if (isCatalan) return puzzles.find(p => p.mode === 'daily' && p.id === id);
   return spanishDailyBoards.find(p => p.id === id) ?? revisionsById.get(id) ?? getDailyPool(puzzles).find(puzzle => puzzle.id === id);
 }
 
@@ -82,6 +85,13 @@ export function getPublishedDailyPuzzleForDate(dateKey: string, puzzles: Puzzle[
 export const SPANISH_CALENDAR_START = '2026-12-08';
 
 export function getDailyPuzzleForDate(dateKey: string, puzzles: Puzzle[]): Puzzle {
+  if (isCatalan) {
+    const daily = getDailyPool(puzzles);
+    // Keep every date in the pilot's first fortnight (and its archives) stable.
+    const offset = (Date.parse(dateKey) - Date.UTC(2026, 11, 21)) / 86_400_000;
+    if (offset < 0) return daily.find(p => p.id === catalanBoardForDate(dateKey).id)!;
+    return daily[(offset + catalanBoards.length) % daily.length];
+  }
   if (dateKey < SPANISH_CALENDAR_START || !puzzles.some(p => p.mode === 'daily')) {
     return getPublishedDailyPuzzleForDate(dateKey, puzzles);
   }

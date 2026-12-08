@@ -1,0 +1,13 @@
+Fitxes del Viccionari en català · edició 1 de Palabrarium
+
+Text adaptat de les entrades en català del Viccionari, obra dels seus col·laboradors.
+La fitxa de cada paraula enllaça l’article original i el seu historial d’autoria.
+Font: https://ca.wiktionary.org/
+Volcat: https://dumps.wikimedia.org/cawiktionary/latest/cawiktionary-latest-pages-articles.xml.bz2
+SHA-256: 84624e595c1afdfca86ad8ba4aa44ee5f8768e3cd99c1c265e9dbb13b9473f10
+Llicència del text i de l’adaptació: Creative Commons Reconeixement-CompartirIgual 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+S’han seleccionat les accepcions llegibles i les remissions de les formes jugables.
+S’han eliminat les marques de format i agrupat les grafies per la seva representació al tauler.
+El lèxic jugable de Softcatalà es distribueix per separat (vegeu ../LEXIC.txt).

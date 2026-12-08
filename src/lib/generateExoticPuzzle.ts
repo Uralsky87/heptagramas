@@ -1,3 +1,4 @@
+import { isCatalan } from './edition';
 import { solvePuzzle } from './solvePuzzle';
 import type { DictionaryData } from './dictionary';
 import type { ExoticPuzzle } from '../types';
@@ -48,7 +49,7 @@ function isValidLetterSet(center: string, outer: string[]): boolean {
  * sin duplicados. La ñ puede estar en outer pero nunca en center.
  */
 function generateRandomLetters(): { center: string; outer: string[] } {
-  const alphabet = 'abcdefghijklmnopqrstuvwxyzñ'.split(''); // Con ñ
+  const alphabet = (isCatalan ? 'abcdefghijklmnopqrstuvwxyzç' : 'abcdefghijklmnopqrstuvwxyzñ').split(''); // Con ñ
   const centerAlphabet = 'abcdefghijklmnopqrstuvwxyz'.split(''); // Sin ñ para centro
   const selected: string[] = [];
   

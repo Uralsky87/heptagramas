@@ -1,3 +1,4 @@
+import { testEditionSwitch } from './testEditionSwitch.mjs';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -23,7 +24,7 @@ const timeout = setTimeout(() => {
   browser?.kill();
   vite?.kill();
   process.exit(1);
-}, 60000);
+}, 95000);
 try {
   let serverOutput = '';
   vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5175', '--strictPort'], {
@@ -127,7 +128,8 @@ try {
     throw new Error(JSON.stringify(reloadReport ?? reloadResult));
   }
   for (const test of reloadReport.passed) console.log(`PASS ${test}`);
-  console.log(`${report.passed.length + reloadReport.passed.length} browser regression scenarios passed (React StrictMode + IndexedDB).`);
+  await testEditionSwitch(cdp, events, 'http://127.0.0.1:5175/heptagramas/');
+  console.log(`${report.passed.length + reloadReport.passed.length + 1} browser regression scenarios passed (React StrictMode + IndexedDB).`);
 } finally {
   clearTimeout(timeout);
   if (socket?.readyState === WebSocket.OPEN) {

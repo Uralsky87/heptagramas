@@ -1,3 +1,4 @@
+import { isCatalan } from './edition';
 import type { ExoticsRunState } from '../types';
 import { getExoticsRunState, setExoticsRunState } from '../storage';
 
@@ -127,7 +128,7 @@ export function hasActiveRun(): boolean {
  */
 export function createNewRun(puzzle: ExoticsRunState['puzzle']): ExoticsRunState {
   const newRun: ExoticsRunState = {
-    lexicon: 'es1',
+    lexicon: isCatalan ? 'ca1' : 'es1',
     runId: generateRunId(),
     startedAt: new Date().toISOString(),
     puzzle,

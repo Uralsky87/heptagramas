@@ -1,3 +1,4 @@
+import { useLanguage } from '../contexts/useLanguage';
 import {
   getStartLetterCounts,
   getLen7PlusCount,
@@ -20,6 +21,7 @@ export default function PuzzleStats({
   specialMissingCenterWord,
   showTitle = true,
 }: PuzzleStatsProps) {
+  const { t } = useLanguage();
   const solutionsSet = new Set(solutions);
   const foundWordsSet = new Set(foundWords);
 
@@ -31,10 +33,10 @@ export default function PuzzleStats({
 
   return (
     <section className="stats-section">
-      {showTitle && <h3 className="stats-title">Estadísticas del heptagrama</h3>}
+      {showTitle && <h3 className="stats-title">{t('game.stats')}</h3>}
 
       <div className="stats-block">
-        <h4 className="stats-subtitle">Por letra inicial</h4>
+        <h4 className="stats-subtitle">{t('game.initial')}</h4>
         <div className="stats-chips">
           {letters.map((letter) => {
             const letterLower = letter.toLowerCase();
@@ -52,13 +54,13 @@ export default function PuzzleStats({
       </div>
 
       <div className="stats-block stats-total">
-        <h4 className="stats-subtitle">De 7 letras o más</h4>
+        <h4 className="stats-subtitle">{t('game.long_words')}</h4>
         <p className="stats-value">{len7PlusFound}/{len7PlusTotal}</p>
       </div>
 
       {specialMissingCenterWord && (
         <div className="stats-block stats-total stats-special-block">
-          <h4 className="stats-subtitle">Palabra sin letra central</h4>
+          <h4 className="stats-subtitle">{t('game.no_center_word')}</h4>
           <p className="stats-value stats-special-value">
             {foundWordsSet.has(specialMissingCenterWord) ? 1 : 0}/1
           </p>

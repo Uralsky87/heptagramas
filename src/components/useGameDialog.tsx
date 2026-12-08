@@ -1,3 +1,4 @@
+import { useLanguage } from '../contexts/useLanguage';
 import { useEffect, useRef, useState } from 'react';
 import PaperDialog from './PaperDialog';
 
@@ -8,6 +9,7 @@ interface Confirmation {
 }
 
 export default function useGameDialog() {
+  const { t } = useLanguage();
   const [request, setRequest] = useState<Confirmation | null>(null);
   const resolve = useRef<((accepted: boolean) => void) | null>(null);
 
@@ -31,15 +33,15 @@ export default function useGameDialog() {
   }
 
   function notice(message: string) {
-    void ask({ title: 'Exóticos', message });
+    void ask({ title: t('home.exotic_title'), message });
   }
 
   const dialog = request && (
     <PaperDialog title={request.title} onDismiss={() => finish(false)}>
       <p className="confirmation-message">{request.message}</p>
       <div className="confirmation-actions">
-        {request.action && <button onClick={() => finish(false)}>Cancelar</button>}
-        <button className="confirm-action" onClick={() => finish(true)}>{request.action ?? 'Entendido'}</button>
+        {request.action && <button onClick={() => finish(false)}>{t('settings.cancel_btn')}</button>}
+        <button className="confirm-action" onClick={() => finish(true)}>{request.action ?? t('common.ok')}</button>
       </div>
     </PaperDialog>
   );

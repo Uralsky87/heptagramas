@@ -16,6 +16,8 @@ export function letterMask(word: string): number {
     const code = char.charCodeAt(0);
     if (code >= 97 && code <= 122) {
       mask |= 1 << (code - 97);
+    } else if (char === 'ç') {
+      mask |= 1 << 27;
     } else if (char === 'ñ') {
       mask |= 1 << 26;
     }
@@ -64,10 +66,10 @@ export async function loadDictionary(
     }
   });
 
-  return indexSpanishWords(Array.from(uniqueWords).sort());
+  return indexWords(Array.from(uniqueWords).sort());
 }
 
-export function indexSpanishWords(words: string[]): DictionaryData {
+export function indexWords(words: string[]): DictionaryData {
   const byMask = new Map<number, string[]>();
   for (const word of words) {
     const mask = letterMask(word);

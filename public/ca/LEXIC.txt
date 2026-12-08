@@ -13,5 +13,5 @@ S'han filtrat les majúscules, les formes amb guionet o apòstrof i els
 mots de menys de tres lletres. S'han conservat la grafia i els accents.
 El resultat és una llista de formes per jugar, sense definicions.
 
-El fitxer editable mots-v1.txt es distribueix sota la GNU Lesser General
+El fitxer mots-v1.txt i les remissions de formes a lemes de lemes-v1.json.gz es distribueixen sota la GNU Lesser General
 Public License, versió 2.1 o posterior. Vegeu LGPL-2.1.txt.

@@ -1,28 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushPendingWrites } from '../lib/storageAdapter';
 import InitialLoadingScreen from '../components/InitialLoadingScreen';
-import CatalanEdition from '../components/CatalanEdition';
+import { edition as language, isCatalan } from '../lib/edition';
+import '../styles/catalanEdition.css';
 import { LanguageContext, type Language } from './languageContextStore';
 
-const ca: Record<string, string> = {
-  'common.back': 'Torna', 'common.clear': 'Esborra una lletra', 'common.shuffle': 'Barreja les lletres',
-  'common.submit': 'Envia', 'game.input_placeholder': 'Toca les lletres del tauler…',
-  'game.formed_word': 'Paraula formada',
-};
-
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, choose] = useState<Language>(() => {
-    try { return localStorage.getItem('app-language') === 'ca' ? 'ca' : 'es'; }
-    catch { return 'es'; }
-  });
-  const [destination, setDestination] = useState<Language | null>(null);
-  const [es, setSpanish] = useState<Record<string, string> | null>(null);
+  const [destination, setDestination] = useState<Language | null>(() => history.state?.openingEdition === language ? language : null);
+  const [translations, setTranslations] = useState<Record<string, string> | null>(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   const notifyReady = useCallback(() => setReady(true), []);
-  const turning = destination === language && (ready || (language === 'es' && !es && failed));
+  const turning = destination === language && (ready || failed);
   const finishTurn = useCallback(() => {
+    history.replaceState({ ...history.state, openingEdition: undefined }, '');
     setDestination(null);
     setReady(false);
     requestAnimationFrame(() => content.current?.focus({ preventScroll: true }));
@@ -30,18 +22,17 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = language;
-    if (language !== 'es' || es) return;
     let active = true;
-    fetch(`${import.meta.env.BASE_URL}i18n/es.json`).then(async response => {
+    fetch(`${import.meta.env.BASE_URL}i18n/${language}.json`).then(async response => {
       if (!response.ok) throw new Error();
       const translations = await response.json();
-      if (active) setSpanish(translations);
+      if (active) setTranslations(translations);
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [language, es]);
+  }, []);
 
   useEffect(() => {
-    if (!destination) return;
+    if (!destination || destination === language) return;
     let active = true;
     const pause = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 180 : 850;
     let timer: number;
@@ -50,9 +41,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       if (!active) return;
       try { localStorage.setItem('app-language', destination); }
       catch { /* The edition can still change for this visit. */ }
-      history.replaceState({ screen: 'home' }, '');
+      history.replaceState({ screen: 'home', openingEdition: destination }, '');
       window.scrollTo(0, 0);
-      choose(destination);
+      window.location.reload();
     });
     return () => { active = false; window.clearTimeout(timer); };
   }, [destination]);
@@ -64,13 +55,17 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [turning, finishTurn]);
 
-  const translations = language === 'ca' ? ca : es!;
+  const t = useCallback((key: string, ...values: (string | number)[]) => {
+    const template = translations?.[key] ?? key;
+    return values.length ? template.replace(/\{(\d+)\}/g, (slot, i) => String(values[Number(i)] ?? slot)) : template;
+  }, [translations]);
+
   return <LanguageContext.Provider value={{ language, setLanguage: setDestination,
-    onEditionReady: destination === language ? notifyReady : undefined, t: key => translations?.[key] ?? key }}>
+    onEditionReady: destination === language ? notifyReady : undefined, t }}>
     <div ref={content} inert={Boolean(destination)} tabIndex={-1} className="edition-content">
-      {language === 'ca' ? <CatalanEdition /> : es ? children :
-        <InitialLoadingScreen error={failed} message={failed ? 'No se pudo abrir la biblioteca.' : 'Abriendo la biblioteca…'}>
-          {failed && <button onClick={() => location.reload()}>Reintentar</button>}
+      {translations ? children :
+        <InitialLoadingScreen error={failed} message={failed ? (isCatalan ? 'No s’ha pogut obrir la biblioteca.' : 'No se pudo abrir la biblioteca.') : (isCatalan ? 'Obrint la biblioteca…' : 'Abriendo la biblioteca…')}>
+          {failed && <button onClick={() => location.reload()}>{isCatalan ? 'Torna-ho a provar' : 'Reintentar'}</button>}
         </InitialLoadingScreen>}
     </div>
     {destination && <div className="edition-opening" lang={destination} data-turning={turning}>

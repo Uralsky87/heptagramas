@@ -62,7 +62,7 @@ export default function ExoticsHome({ onBack, onStart, dictionary }: ExoticsHome
       .replace('{1}', String(run.xpEarned))
       .replace('{2}', String(run.foundWords.length));
     
-    if (await ask({ title: '¿Terminar la partida?', message: confirmMsg, action: t('exotic.end_run') })) {
+    if (await ask({ title: t('exotic.finish_question'), message: confirmMsg, action: t('exotic.end_run') })) {
       // Sumar XP al playerState global
       const playerState = loadPlayerState();
       const oldXP = playerState.xpTotal;

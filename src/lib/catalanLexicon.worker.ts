@@ -1,17 +1,26 @@
-import { solveCatalan, type CatalanBoard } from './catalanLexicon';
+import { catalanKey } from './catalanLexicon';
+import { indexWords } from './dictionary';
 
-let forms: Promise<string[]> | undefined;
-self.onmessage = async ({ data }: MessageEvent<{ board: CatalanBoard; url: string }>) => {
+self.onmessage = async ({ data: url }: MessageEvent<string>) => {
   try {
-    forms ??= fetch(data.url).then(async response => {
-      if (!response.ok) throw new Error('Lèxic no disponible');
-      return (await response.text()).trim().split(/\r?\n/);
-    });
-    const words = solveCatalan(await forms, data.board);
-    if (words.size !== data.board.solutionCount) throw new Error('Versió del lèxic incorrecta');
-    self.postMessage(words);
-  } catch {
-    forms = undefined;
-    self.postMessage(null);
-  }
+    const response = await fetch(url);
+    if (!response.ok) throw new Error();
+    const forms = (await response.text()).trim().split(/\r?\n/);
+    if (forms.length !== 287299) throw new Error();
+    const spellings = new Map<string, string[]>();
+    const keys = new Set<string>();
+    for (const form of forms) {
+      const key = catalanKey(form);
+      keys.add(key);
+      if (form !== key) {
+        const previous = spellings.get(key);
+        if (previous) previous.push(form);
+        else spellings.set(key, [form]);
+      }
+    }
+    for (const form of forms) {
+      if (spellings.has(form)) spellings.get(form)!.unshift(form);
+    }
+    self.postMessage({ ...indexWords([...keys]), spellings });
+  } catch { self.postMessage(null); }
 };

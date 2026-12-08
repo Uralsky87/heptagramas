@@ -3,6 +3,7 @@
  * Cada día tiene su propio progreso independiente, incluso si repite el mismo puzzle
  */
 
+import { edition, isCatalan } from './edition';
 import type { Puzzle } from '../types';
 import { openDatabase, setDailySessions } from '../storage';
 import { SPANISH_CALENDAR_START, findSavedDailyPuzzle, getDailyKey, getDailyPuzzleForDate, getLegacyDailyPuzzleForDate } from './dailyPuzzle';
@@ -34,18 +35,19 @@ export async function preloadDailySessions(): Promise<void> {
   // Read only unpinned records affected by the new calendar, preferring the language-specific key.
   const missing = keys.filter(key => {
     if (typeof key !== 'string') return false;
-    const date = key.replace(/^es-/, '');
-    return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= SPANISH_CALENDAR_START && !sessions[getSessionKey('es', date)];
+    const date = key.replace(isCatalan ? /^ca-/ : /^es-/, '');
+    return /^\d{4}-\d{2}-\d{2}$/.test(date) && (isCatalan || date >= SPANISH_CALENDAR_START) && !sessions[getSessionKey(edition, date)];
   });
   const records = await Promise.all(missing.map(key => progress.get(key)));
   await tx.done;
   if (records.length) {
-    const puzzles = (await import('../data/puzzles.json')).default as Puzzle[];
+    const puzzles = isCatalan ? (await import('./catalanCatalog')).catalanPuzzles
+      : (await import('../data/puzzles.json')).default as Puzzle[];
     for (const record of records) {
       if (!record) continue;
-      const dateKey = record.date.replace(/^es-/, '');
-      const puzzleId = record.puzzleId ?? getLegacyDailyPuzzleForDate(dateKey, puzzles).id;
-      sessions[getSessionKey('es', dateKey)] = {
+      const dateKey = record.date.replace(isCatalan ? /^ca-/ : /^es-/, '');
+      const puzzleId = record.puzzleId ?? (isCatalan ? getDailyPuzzleForDate : getLegacyDailyPuzzleForDate)(dateKey, puzzles).id;
+      sessions[getSessionKey(edition, dateKey)] = {
         dateKey, puzzleId, progressId: record.progressId ?? `daily-${record.date}`,
       };
     }
@@ -53,14 +55,14 @@ export async function preloadDailySessions(): Promise<void> {
   sessionsCache = sessions;
 }
 
-function getSessionKey(language: 'es', dateKey: string): string {
+function getSessionKey(language: 'es' | 'ca', dateKey: string): string {
   return `${language}-${dateKey}`;
 }
 
 /**
  * Obtiene o crea la sesión diaria para una fecha
  */
-export function getDailySession(dateKey: string, puzzles: Puzzle[], language: 'es' = 'es'): DailySession {
+export function getDailySession(dateKey: string, puzzles: Puzzle[], language: 'es' | 'ca' = edition): DailySession {
   const sessions = loadAllDailySessions();
   const sessionKey = getSessionKey(language, dateKey);
   
@@ -124,7 +126,7 @@ export function getPuzzleForDailySession(session: Pick<DailySession, 'dateKey' |
 
 export function getTodayDailyPuzzle(puzzles: Puzzle[]): Puzzle {
   const date = getDailyKey();
-  const session = loadAllDailySessions()[getSessionKey('es', date)];
+  const session = loadAllDailySessions()[getSessionKey(edition, date)];
   return session ? getPuzzleForDailySession(session, puzzles) : getDailyPuzzleForDate(date, puzzles);
 }
 
@@ -180,12 +182,13 @@ export function formatDateKey(dateKey: string): string {
   const yesterday = getDailyKey(new Date(Date.now() - 86400000));
   
   if (dateKey === today) {
-    return 'Hoy';
+    return isCatalan ? 'Avui' : 'Hoy';
   }
   if (dateKey === yesterday) {
-    return 'Ayer';
+    return isCatalan ? 'Ahir' : 'Ayer';
   }
   
+  if (isCatalan) return date.toLocaleDateString('ca', { weekday: 'long', month: 'long', day: 'numeric' });
   const dayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const monthNames = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 
                       'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];

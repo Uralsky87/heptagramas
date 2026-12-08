@@ -1,9 +1,10 @@
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, RefObject } from 'react';
 import type { FeedbackTone } from '../lib/feedback';
 import { useLanguage } from '../contexts/useLanguage';
 import WordToolIcon from './icons/WordToolIcon';
 
 interface WordInputProps {
+  inputRef: RefObject<HTMLInputElement | null>;
   onSubmit: (word: string) => void;
   message: string;
   messageTone?: FeedbackTone;
@@ -17,6 +18,7 @@ interface WordInputProps {
 }
 
 export default function WordInput({
+  inputRef,
   onSubmit,
   message,
   messageTone = 'neutral',
@@ -85,6 +87,7 @@ export default function WordInput({
       <div className={containerClassName}>
         <div className="input-with-delete">
           <input
+            ref={inputRef}
             type="text"
             value={inputValue}
             onKeyDown={handleKeyDown}

@@ -18,7 +18,7 @@ interface EventWithProgress extends EventPuzzle {
 }
 
 export default function EventsScreen({ onBack, onSelectEvent }: EventsScreenProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [events, setEvents] = useState<EventWithProgress[]>([]);
   const upcoming = getActiveEventPuzzles().length === 0 ? getNextEvent() : undefined;
 
@@ -62,9 +62,9 @@ export default function EventsScreen({ onBack, onSelectEvent }: EventsScreenProp
           <section className={`upcoming-event upcoming-${upcoming.event.theme}`}>
             <EventIllustration theme={upcoming.event.theme} />
             <div className="upcoming-copy">
-              <span>Próximo evento</span>
+              <span>{t('events.next')}</span>
               <h2>{upcoming.event.title}</h2>
-              <p>Desde el <time dateTime={upcoming.start}>{new Date(`${upcoming.start}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}</time></p>
+              <p>{t('events.from')} <time dateTime={upcoming.start}>{new Date(`${upcoming.start}T12:00:00`).toLocaleDateString(language, { day: 'numeric', month: 'long' })}</time></p>
             </div>
           </section>
         )}

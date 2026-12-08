@@ -170,6 +170,15 @@
 }
 .heptagram-svg .letter-tile:active polygon { transform: none; opacity: .7; }
 
+.letter-trail-layer { position: fixed; inset: 0; z-index: 20; pointer-events: none; overflow: hidden; }
+.letter-trail-pixel {
+  position: absolute; width: 3px; height: 3px; opacity: 0;
+  background: #e6bb74; box-shadow: 0 0 2px #805a31;
+}
+@media (prefers-reduced-motion: reduce) {
+  .letter-trail-layer { display: none; }
+}
+
 .points-earned .points-value { animation: points-earned .42s ease-out; }
 @keyframes points-earned { 35% { transform: scale(1.13); color: #82502d; } }
 

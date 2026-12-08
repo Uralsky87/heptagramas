@@ -3,12 +3,18 @@
  */
 
 import { openDB, type IDBPDatabase } from 'idb';
-import type { KVEntry, DailyProgress, ClassicProgress } from './types';
+import { isCatalan } from '../lib/edition';
+import { calculateLevel } from '../lib/xpSystem';
+import type { KVEntry, DailyProgress, ClassicProgress, DailySessionsMap } from './types';
 
-const DB_NAME = 'heptagramas-db';
-const DB_VERSION = 1;
+const DB_NAME = isCatalan ? 'palabrarium-ca' : 'heptagramas-db';
+const DB_VERSION = isCatalan ? 2 : 1;
 
 export interface HeptagramasDB {
+  days: {
+    key: string;
+    value: { date: string; boardId: string; found: string[]; xp: number };
+  };
   kv: {
     key: string;
     value: KVEntry;
@@ -35,7 +41,7 @@ export async function openDatabase(): Promise<IDBPDatabase<HeptagramasDB>> {
   }
 
   dbInstance = await openDB<HeptagramasDB>(DB_NAME, DB_VERSION, {
-    upgrade(db, oldVersion, newVersion) {
+    upgrade(db, oldVersion, newVersion, tx) {
       console.log(`[DB] Actualizando de versión ${oldVersion} a ${newVersion}`);
 
       // Object store: kv (key-value genérico)
@@ -54,6 +60,32 @@ export async function openDatabase(): Promise<IDBPDatabase<HeptagramasDB>> {
       if (!db.objectStoreNames.contains('progress_classic')) {
         db.createObjectStore('progress_classic', { keyPath: 'id' });
         console.log('[DB] ✓ Object store "progress_classic" creado');
+      }
+      // Convert the pilot diary inside the version-change transaction. A failed
+      // upgrade rolls back both the schema and the converted records.
+      if (isCatalan && oldVersion === 1 && db.objectStoreNames.contains('days')) {
+        void (async () => {
+          const records = await tx.objectStore('days').getAll();
+          const sessions: DailySessionsMap = {};
+          let xpTotal = 0;
+          for (const day of records) {
+            const date = 'ca-' + day.date;
+            const progressId = 'daily-' + date;
+            sessions[date] = { dateKey: day.date, puzzleId: day.boardId, progressId };
+            await tx.objectStore('progress_daily').put({
+              date, progressId, puzzleId: day.boardId, foundWords: day.found,
+              lastPlayedAt: Date.parse(day.date), completed: false,
+            });
+            xpTotal += day.xp;
+          }
+          const kv = tx.objectStore('kv');
+          await kv.put({ key: 'dailySessions', value: sessions, updatedAt: Date.now() });
+          await kv.put({ key: 'playerState', updatedAt: Date.now(), value: {
+            xpTotal, level: calculateLevel(xpTotal), cosmeticsUnlocked: [],
+            settings: { soundEnabled: true, activeTheme: 'default', activeFont: 'classic' },
+          } });
+          db.deleteObjectStore('days');
+        })().catch(() => tx.abort());
       }
     },
     blocked() {

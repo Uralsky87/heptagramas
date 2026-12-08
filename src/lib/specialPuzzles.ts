@@ -1,3 +1,4 @@
+import { isCatalan } from './edition';
 import type { Puzzle, PuzzleProgress } from '../types';
 
 export const MOTHERS_DAY_PROGRESS_ID = 'special-mothers-day-2026';
@@ -158,7 +159,7 @@ export const HALLOWEEN_PUZZLE: Puzzle = {
   solutionCount: 280,
 };
 
-export const EVENT_PUZZLES: EventPuzzle[] = [
+const spanishEvents: EventPuzzle[] = [
   {
     id: HALLOWEEN_EVENT_ID,
     title: 'Una noche de palabras',
@@ -245,6 +246,42 @@ export const EVENT_PUZZLES: EventPuzzle[] = [
     unlockedHighlightedWords: SUMMER_UNLOCKED_HIGHLIGHT_WORDS,
   },
 ];
+
+// The editions share the calendar and reward thresholds. Words, tiles and counts
+// belong to the edition's own dictionary.
+const catalanEvents: Record<string, Pick<EventPuzzle, 'title' | 'description'> & {
+  center: string; outer: string; count: number;
+} & Partial<Pick<EventPuzzle, 'highlightedWords' | 'customDefinitions' | 'extraSolutions' |
+  'allowMissingCenterWords' | 'unlockedExtraLetter' | 'unlockedSolutionCount' | 'unlockedHighlightedWords'>>> = {
+  halloween: {
+    title: 'Una nit de paraules', description: 'Carbasses enceses, escombres i una mica de màgia a cada lletra.',
+    center: 'a', outer: 'csbrem', count: 706, highlightedWords: ['carbassa', 'cera'],
+    unlockedExtraLetter: 'o', unlockedSolutionCount: 1354, unlockedHighlightedWords: ['escombra'],
+  },
+  'mothers-day': {
+    title: 'Especial del Dia de la Mare', description: 'Un heptagrama per celebrar el seu dia.',
+    center: 'a', outer: 'meplir', count: 625, highlightedWords: ['pilar', 'pili', 'mare'],
+    extraSolutions: ['pili'], allowMissingCenterWords: ['pili'],
+    customDefinitions: { pilar: 'La mare més guapa del món.', pili: 'La mare més guapa del món.' },
+  },
+  christmas: {
+    title: 'Especial de Nadal', description: 'Un pessebre, un arbre i un regal per obrir.',
+    center: 'e', outer: 'spbral', count: 727, highlightedWords: ['pessebre', 'pessebres', 'arbre'],
+    unlockedExtraLetter: 't', unlockedSolutionCount: 1868, unlockedHighlightedWords: ['estel', 'estrella'],
+  },
+  summer: {
+    title: 'Ja és aquí l’estiu', description: 'Un heptagrama vora el mar per celebrar els dies llargs.',
+    center: 'a', outer: 'pltjmr', count: 226, highlightedWords: ['platja', 'mar'],
+    unlockedExtraLetter: 's', unlockedSolutionCount: 510, unlockedHighlightedWords: ['sal'],
+  },
+};
+export const EVENT_PUZZLES: EventPuzzle[] = isCatalan ? spanishEvents.map(event => {
+  const { center, outer, count, ...content } = catalanEvents[event.theme];
+  return { id: event.id, theme: event.theme, schedule: event.schedule, progressIdPrefix: event.progressIdPrefix,
+    unlockAtWordCount: event.unlockAtWordCount, ...content,
+    puzzle: { ...event.puzzle, center, outer: [...outer], title: content.title, solutionCount: count },
+  };
+}) : spanishEvents;
 
 export function getLocalDateKey(date = new Date()): string {
   // The local mobile preview can open the seasonal screens before December.

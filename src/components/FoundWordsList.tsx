@@ -1,3 +1,4 @@
+import { getCatalanSpellings } from '../lib/catalanDictionary';
 import { useState } from 'react';
 import DefinitionModal from './DefinitionModal';
 import { useLanguage } from '../contexts/useLanguage';
@@ -27,7 +28,7 @@ export default function FoundWordsList({
   customDefinitions = {},
   highlightedWords = [],
 }: FoundWordsListProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [selectedWord, setSelectedWord] = useState<string | null>(null);
   const percentage = total > 0 ? Math.round((words.length / total) * 100) : 0;
   const level = t(getProgressLevel(percentage));
@@ -51,7 +52,7 @@ export default function FoundWordsList({
           )}
         </div>
       </div>
-      <div className="found-progress" role="progressbar" aria-label="Palabras encontradas" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, percentage)} aria-valuetext={`${words.length} de ${total} palabras`}><span style={{ width: `${Math.min(100, percentage)}%` }} /></div>
+      <div className="found-progress" role="progressbar" aria-label={t('game.words_found')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, percentage)} aria-valuetext={`${words.length} de ${total} ${t('daily.words')}`}><span style={{ width: `${Math.min(100, percentage)}%` }} /></div>
       {words.length > 0 && <p className="found-hint">{t('game.hint_click_definition')}</p>}
 
       {words.length === 0 ? (
@@ -74,7 +75,7 @@ export default function FoundWordsList({
                 className={className.trim()}
                 title={t('game.hint_click_definition')}
               >
-                <button className="found-word-button" onClick={() => setSelectedWord(word)}>{word}</button>
+                <button className="found-word-button" onClick={() => setSelectedWord(word)}>{language === 'ca' ? getCatalanSpellings(word).join(' / ') : word}</button>
                 {isSuper && <span className="star-icon" aria-label="SuperHepta">✦</span>}
                 {isInvalid && <span className="invalid-tag"> ({t('game.no_longer_valid')})</span>}
               </li>

@@ -1,12 +1,16 @@
-import { forwardRef, useId, useImperativeHandle, type MouseEvent, type ReactNode } from 'react';
+import { forwardRef, useId, useImperativeHandle, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { animateLetterTrail } from '../lib/letterTrail';
 import type { EventPuzzleTheme } from '../lib/specialPuzzles';
+import { useLanguage } from '../contexts/useLanguage';
 import GameMark from './icons/GameMark';
 
 interface HeptagramBoardSvgProps {
   center: string;
   centerLabel?: string;
   outer: string[];
-  onLetterClick?: (letter: string) => void;
+  onLetterClick: (letter: string) => void | boolean;
+  wordInputRef: RefObject<HTMLInputElement | null>;
   successAnimation?: boolean;
   onShuffleOuter?: (shuffled: string[]) => void;
   extraLetterIndices?: Set<number>;
@@ -20,6 +24,7 @@ const CENTER_Y = 150;
 const POLYGON_RADIUS = 66;
 const g = 6;
 const depth = 55;
+const OUTER_HIT_MARGIN = 4;
 const t = g * 0.6;
 
 function polarToCartesian(cx: number, cy: number, radius: number, angleInDegrees: number) {
@@ -87,28 +92,39 @@ export interface HeptagramBoardHandle {
 
 const HeptagramBoardSvg = forwardRef<HeptagramBoardHandle, HeptagramBoardSvgProps>(({
   center,
-  centerLabel = 'Letra central',
+  centerLabel,
   outer,
   onLetterClick,
+  wordInputRef,
   successAnimation,
   onShuffleOuter,
   extraLetterIndices,
   variant = 'default',
   children,
 }, ref) => {
+  const { t: translate } = useLanguage();
   const outerLetters = outer;
   const gradientId = useId();
+  const trailLayer = useRef<HTMLDivElement>(null);
   const variantClass = variant !== 'default' ? `heptagram-section-${variant}` : '';
 
   function tapLetter(event: MouseEvent<SVGGElement>, letter: string) {
-    onLetterClick?.(letter);
-    const surface = event.currentTarget.querySelector('polygon');
-    if (surface && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (onLetterClick(letter) === false) return;
+    if ('pointerType' in event.nativeEvent && event.nativeEvent.pointerType === 'touch') {
+      navigator.vibrate?.(8);
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const surface = event.currentTarget.querySelector('.trap-shape, .center-polygon');
+    if (surface?.animate) {
       surface.getAnimations().filter(animation => animation.id === 'letter-tap').forEach(animation => animation.cancel());
       surface.animate([
         { opacity: .7 },
         { opacity: 1 },
       ], { id: 'letter-tap', duration: 160, easing: 'ease-out' });
+      const label = event.currentTarget.querySelector('text');
+      if (label && trailLayer.current && wordInputRef.current) {
+        animateLetterTrail(trailLayer.current, label, wordInputRef.current, letter);
+      }
     }
   }
 
@@ -134,6 +150,9 @@ const HeptagramBoardSvg = forwardRef<HeptagramBoardHandle, HeptagramBoardSvgProp
   const apotemaExterior = apotemaInterior + depth;
   const radioExterior = apotemaExterior / Math.cos(Math.PI / n);
   const polyExterior = getPolygonPoints(n, radioExterior);
+  // Shared edges give each gap to its two neighbours, even on boards with extra letters.
+  const hitInner = getPolygonPoints(n, (apotema + g / 2) / Math.cos(Math.PI / n));
+  const hitOuter = getPolygonPoints(n, (apotemaExterior + OUTER_HIT_MARGIN) / Math.cos(Math.PI / n));
   const trapezoids = Array.from({ length: n }, (_, i) =>
     getTrapezoidWithGaps(i, n, polyInterior, polyExterior)
   );
@@ -161,6 +180,8 @@ const HeptagramBoardSvg = forwardRef<HeptagramBoardHandle, HeptagramBoardSvgProp
 
             return (
               <g key={`trap-${i}`} className="letter-tile" role="button" aria-label={outerLetters[i].toUpperCase()} onClick={event => tapLetter(event, outerLetters[i])}>
+                <polygon points={pointsToString([hitInner[i], hitInner[(i + 1) % n], hitOuter[(i + 1) % n], hitOuter[i]])}
+                  fill="transparent" aria-hidden="true" />
                 <polygon
                   points={pointsToString(points)}
                   fill={`url(#${gradientId}-${isExtra ? 'extra' : 'outer'})`}
@@ -182,7 +203,8 @@ const HeptagramBoardSvg = forwardRef<HeptagramBoardHandle, HeptagramBoardSvgProp
             );
           })}
 
-          <g className="letter-tile" role="button" aria-label={`${centerLabel} ${center.toUpperCase()}`} onClick={event => tapLetter(event, center)}>
+          <g className="letter-tile" role="button" aria-label={`${centerLabel ?? translate('game.center_tile')} ${center.toUpperCase()}`} onClick={event => tapLetter(event, center)}>
+            <polygon points={pointsToString(hitInner)} fill="transparent" aria-hidden="true" />
             <polygon
               points={pointsToString(centerPolygonPoints)}
               fill={`url(#${gradientId}-center)`}
@@ -207,6 +229,7 @@ const HeptagramBoardSvg = forwardRef<HeptagramBoardHandle, HeptagramBoardSvgProp
         </svg>
       </div>
       {children}
+      {createPortal(<div ref={trailLayer} className="letter-trail-layer" aria-hidden="true" />, document.body)}
     </div>
   );
 });

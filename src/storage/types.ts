@@ -53,6 +53,7 @@ export interface ClassicProgress {
 
 export interface ExportData {
   schema: 'heptagramas-save';
+  edition?: 'ca' | 'es';
   saveVersion: number;
   exportedAt: number;
   data: {

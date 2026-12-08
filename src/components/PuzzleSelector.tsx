@@ -83,7 +83,7 @@ export default function PuzzleSelector({
       <div className="puzzle-selector-modal" role="dialog" aria-modal="true" aria-labelledby="puzzle-selector-title" onClick={(event) => event.stopPropagation()}>
         <header className="modal-header">
           <h2 id="puzzle-selector-title">{t('selector.title')}</h2>
-          <button className="btn-close-modal" onClick={onClose} aria-label="Cerrar">
+          <button className="btn-close-modal" onClick={onClose} aria-label={t('common.close')}>
             ×
           </button>
         </header>
@@ -113,7 +113,7 @@ export default function PuzzleSelector({
                   >
                     <div className="puzzle-card-header">
                       <span className="puzzle-number">
-                        {puzzle.id.replace(/\D/g, '')}
+                        {puzzle.id.replace(/^.*-/, '').replace(/\D/g, '')}
                       </span>
                     </div>
                     <div className="puzzle-card-letters">

@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { indexSpanishWords } from '../src/lib/dictionary';
+import { indexWords } from '../src/lib/dictionary';
 import { solvePuzzle } from '../src/lib/solvePuzzle';
 import { getDailyPuzzleForDate, SPANISH_CALENDAR_START } from '../src/lib/dailyPuzzle';
 import { chooseClassicBoards, spanishClassicBoards, spanishDailyBoards } from '../src/lib/spanishCatalog';
-import type { Article } from '../src/lib/spanishLexicon';
+import type { Article } from '../src/lib/dictionaryArticles';
 import type { Puzzle } from '../src/types';
 import originals from '../src/data/puzzles.json';
 
@@ -55,7 +55,7 @@ assert.equal(hash.digest('hex'), 'ff540df74677f880d27a8e0fb88166946ea55ce592516b
 assert.equal(missing.size, 0);
 assert.equal(direct, 675569);
 
-const dictionary = indexSpanishWords(words);
+const dictionary = indexWords(words);
 const boards = [...spanishDailyBoards, ...spanishClassicBoards];
 const fingerprint = boards.map(p => [p.id, p.center, p.outer, p.solutionCount]);
 assert.equal(sha(JSON.stringify(fingerprint)), 'e12ec22a825ac5244fe7e2bcb5c6e0798455c8f43daeaabcb471811e2b2a9685');

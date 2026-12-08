@@ -24,7 +24,7 @@ export default function SpecialScreen({ event, puzzle, onBack, onPlay }: Special
     : null;
   const playLabel = availability?.canContinue
     ? t('daily.continue')
-    : event?.theme === 'halloween' ? 'Entrar en Halloween' : t('events.play');
+    : event?.theme === 'halloween' ? t('home.halloween_enter') : t('events.play');
   const themeClass = event?.theme && event.theme !== 'default' ? `special-detail-${event.theme}` : '';
   const scene = event?.theme === 'summer' ? 'coast' : event?.theme === 'mothers-day' ? 'garden' : null;
   const isHalloween = event?.theme === 'halloween';
@@ -39,12 +39,12 @@ export default function SpecialScreen({ event, puzzle, onBack, onPlay }: Special
       <div className={`special-content ${themeClass}`}>
         <section className="special-card">
           {scene && <MenuIllustration scene={scene} />}
-          {isHalloween && <><span className="halloween-detail-eyebrow">26 OCTUBRE — 26 NOVIEMBRE · CADA AÑO</span><HalloweenArtwork /></>}
-          {isChristmas && <><span className="winter-landscape" aria-hidden="true" /><p className="winter-dates">15 diciembre — 15 enero</p></>}
+          {isHalloween && <><span className="halloween-detail-eyebrow">{t('events.autumn_dates')}</span><HalloweenArtwork /></>}
+          {isChristmas && <><span className="winter-landscape" aria-hidden="true" /><p className="winter-dates">{t('events.winter_dates')}</p></>}
           <div className="special-card-header">
             <div>
               <h2>{title}</h2>
-              <p>{isChristmas ? `Encuentra ${event.unlockAtWordCount} palabras para abrir el regalo del árbol y descubrir una letra más.` : description}</p>
+              <p>{isChristmas ? t('events.winter_goal', event.unlockAtWordCount ?? 50) : description}</p>
             </div>
           </div>
 
@@ -58,7 +58,7 @@ export default function SpecialScreen({ event, puzzle, onBack, onPlay }: Special
               <button className="btn-play-today" onClick={onPlay}>
                 {playLabel}
               </button>
-              {isHalloween && <p className="halloween-detail-hint">Encuentra 50 palabras para abrir un regalo y descubrir una nueva letra.</p>}
+              {isHalloween && <p className="halloween-detail-hint">{t('events.autumn_goal')}</p>}
             </>
           ) : (
             <p className="special-pending">{t('special.pending')}</p>

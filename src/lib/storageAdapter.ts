@@ -6,8 +6,10 @@
  * con código síncrono existente. Las escrituras son async y se encolan.
  */
 
-import type { PuzzleProgress, PlayerState } from '../types';
+import { calculateLevel, calculateSessionXP } from './xpSystem';
+import type { Puzzle, PuzzleProgress, PlayerState } from '../types';
 import {
+  openDatabase,
   clearAllData as clearAllDataDB,
   setPlayerState as setPlayerStateDB,
   getClassicProgress,
@@ -117,7 +119,7 @@ export function savePuzzleProgress(puzzleId: string, progress: PuzzleProgress, d
     try {
       // Detectar si es diario
       if (puzzleId.startsWith('daily-')) {
-        const langDateMatch = puzzleId.match(/^daily-(es|en)-(\d{4}-\d{2}-\d{2})$/);
+        const langDateMatch = puzzleId.match(/^daily-(es|en|ca)-(\d{4}-\d{2}-\d{2})$/);
         const legacyMatch = puzzleId.match(/^daily-(\d{4}-\d{2}-\d{2})$/);
         if (langDateMatch) {
           const daily: DailyProgress = {
@@ -172,7 +174,7 @@ export async function preloadPuzzleProgress(puzzleId: string, options: { throwOn
 
     // Detectar si es diario
     if (puzzleId.startsWith('daily-')) {
-      const langDateMatch = puzzleId.match(/^daily-(es|en)-(\d{4}-\d{2}-\d{2})$/);
+      const langDateMatch = puzzleId.match(/^daily-(es|en|ca)-(\d{4}-\d{2}-\d{2})$/);
       const legacyMatch = puzzleId.match(/^daily-(\d{4}-\d{2}-\d{2})$/);
       if (langDateMatch) {
         const lang = langDateMatch[1];
@@ -289,6 +291,38 @@ export async function updateLevel(newLevel: number): Promise<void> {
   const state = loadPlayerState();
   state.level = newLevel;
   await savePlayerState(state);
+}
+
+// Pilot diaries award session XP and accept each word once across tabs.
+export async function recordCatalanDailyWord(date: string, board: Puzzle, word: string) {
+  const db = await openDatabase();
+  const tx = db.transaction(['progress_daily', 'kv'], 'readwrite');
+  const daily = tx.objectStore('progress_daily');
+  const kv = tx.objectStore('kv');
+  const key = 'ca-' + date;
+  const [previous, entry] = await Promise.all([daily.get(key), kv.get('playerState')]);
+  if (previous?.puzzleId && previous.puzzleId !== board.id) throw new Error('El tauler desat és diferent.');
+  const found: string[] = previous?.foundWords ?? [];
+  const total = board.solutionCount ?? 0;
+  let earned = 0;
+  const player = (entry?.value as PlayerState | undefined) ?? getDefaultPlayerState();
+  if (!found.includes(word)) {
+    const xp = (words: string[]) => calculateSessionXP(words.length, total,
+      words.filter(w => new Set(w).size === 7).length, 'daily').total;
+    const before = xp(found);
+    found.push(word);
+    found.sort();
+    earned = xp(found) - before;
+    player.xpTotal += earned;
+    player.level = calculateLevel(player.xpTotal);
+    const now = Date.now();
+    await daily.put({ date: key, progressId: 'daily-' + key, puzzleId: board.id, foundWords: found,
+      lastPlayedAt: now, totalWords: total, completed: found.length === total });
+    await kv.put({ key: 'playerState', value: player, updatedAt: now });
+  }
+  await tx.done;
+  getWindowWithStorageCaches().__playerStateCache = player;
+  return { found, earned };
 }
 
 function getDefaultPlayerState(): PlayerState {

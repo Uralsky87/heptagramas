@@ -29,7 +29,7 @@ interface DayInfo {
 }
 
 export default function DailyScreen({ puzzles, onPlayDaily, onBack }: DailyScreenProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [daysInfo, setDaysInfo] = useState<DayInfo[]>([]);
   const todayKey = getDailyKey();
 
@@ -37,15 +37,15 @@ export default function DailyScreen({ puzzles, onPlayDaily, onBack }: DailyScree
     let isCancelled = false;
 
     async function loadDaysInfo() {
-      const last7Days = getLastNDays(7);
-      const sessions = last7Days.map((dateKey) => getDailySession(dateKey, puzzles));
+      const dates = getLastNDays(language === 'ca' ? 14 : 7);
+      const sessions = dates.map((dateKey) => getDailySession(dateKey, puzzles));
 
       await Promise.all(sessions.map((session) => preloadPuzzleProgress(session.progressId)));
       if (isCancelled) {
         return;
       }
 
-      const initialInfo: DayInfo[] = last7Days.map((dateKey, index) => {
+      const initialInfo: DayInfo[] = dates.map((dateKey, index) => {
         const session = sessions[index];
         const puzzle = getPuzzleForDailySession(session, puzzles);
         const progress = loadPuzzleProgress(session.progressId);
@@ -70,7 +70,7 @@ export default function DailyScreen({ puzzles, onPlayDaily, onBack }: DailyScree
     return () => {
       isCancelled = true;
     };
-  }, [puzzles]);
+  }, [puzzles, language]);
 
   const handlePlayDaily = (dateKey: string) => {
     onPlayDaily(dateKey);
@@ -87,7 +87,7 @@ export default function DailyScreen({ puzzles, onPlayDaily, onBack }: DailyScree
             <div className="today-card-header">
               <h2>{t('daily.today_title')}</h2>
               <time className="today-date" dateTime={todayKey}>
-                {new Date(`${todayKey}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
+                {new Date(`${todayKey}T12:00:00`).toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long' })}
               </time>
             </div>
 

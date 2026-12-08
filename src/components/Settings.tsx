@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
 import MenuHeader from './MenuHeader';
-import EditionSwitch from './EditionSwitch';
 import PageContainer from './layout/PageContainer';
 import { downloadExportJson, importFromJson, clearAllData } from '../storage';
 import { clearRuntimeCaches, flushPendingWrites, loadPlayerState, savePlayerState } from '../lib/storageAdapter';
@@ -19,7 +18,7 @@ export default function Settings({ onBack }: SettingsProps) {
   const [soundEnabled, setSoundEnabled] = useState(() => loadPlayerState().settings.soundEnabled);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const timeoutsRef = useRef<number[]>([]);
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const deleteKeyword = t('settings.delete_keyword');
 
   const scheduleTimeout = (callback: () => void, delay: number) => {
@@ -152,11 +151,6 @@ export default function Settings({ onBack }: SettingsProps) {
         )}
 
         <section className="settings-section">
-          <h2>Edición del juego</h2>
-          <p className="settings-description">Estás en la edición en castellano.</p>
-          <EditionSwitch disabled={isProcessing || showDeleteConfirm} />
-        </section>
-        <section className="settings-section">
           <h2>{t('settings.sound')}</h2>
           <p className="settings-description">
             {t('settings.sound_desc')}
@@ -220,6 +214,14 @@ export default function Settings({ onBack }: SettingsProps) {
           </div>
         </section>
 
+        {language === 'ca' && <section className="settings-section">
+          <h2>El lèxic català</h2>
+          <p>La ç té fitxa pròpia. Per escriure ny, toca la n i la y. Per a la ela geminada, toca dues vegades la l. Els accents i la dièresi apareixen en trobar la paraula.</p>
+          <p>Hi trobaràs noms comuns i plurals, adjectius i infinitius. Se n’exclouen els noms propis i les formes amb apòstrof o guionet.</p>
+          <a href={import.meta.env.BASE_URL + 'ca/LEXIC.txt'}>Lèxic de Softcatalà</a>{' · '}
+          <a href={import.meta.env.BASE_URL + 'ca/LGPL-2.1.txt'}>Llicència del lèxic</a>{' · '}
+          <a href={import.meta.env.BASE_URL + 'ca/fitxes-1/FONTS.txt'}>Crèdits del Viccionari</a>
+        </section>}
         <section className="settings-section settings-section-danger">
           <h2>{t('settings.danger_title')}</h2>
           <p className="settings-description">

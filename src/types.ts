@@ -56,7 +56,7 @@ export interface ExoticPuzzle {
 }
 
 export interface ExoticsRunState {
-  lexicon?: 'es1';
+  lexicon?: 'es1' | 'ca1';
   runId: string; // UUID único para esta run
   startedAt: string; // ISO timestamp
   puzzle: ExoticPuzzle;

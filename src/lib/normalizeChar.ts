@@ -9,8 +9,11 @@
  * - Elimina cualquier carácter que no sea a-z o ñ
  * - Retorna string vacío si el carácter no es válido
  */
+import { isCatalan } from './edition';
+
 export function normalizeChar(char: string, allowEnye: boolean = true): string {
   if (!char) return '';
+  if (isCatalan && char.toLowerCase() === 'ç') return 'ç';
   
   // Convertir a minúscula
   let normalized = char.toLowerCase();
