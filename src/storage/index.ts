@@ -45,3 +45,5 @@ export { SAVE_VERSION } from './types';
 
 // Database management
 export { openDatabase, closeDatabase } from './db';
+
+export { getDiscoveryStats, listDiscoveries, migrateDiscoveries } from './discoveries';

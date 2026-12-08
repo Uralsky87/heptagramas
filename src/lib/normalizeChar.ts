@@ -49,6 +49,7 @@ export function normalizeString(str: string, allowEnye: boolean = true): string 
   if (!str) return '';
   
   return str
+    .normalize('NFC')
     .trim()
     .split('')
     .map(char => normalizeChar(char, allowEnye))

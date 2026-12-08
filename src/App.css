@@ -22,10 +22,6 @@ body, html {
   --theme-outer-end: #7c846f;
   --theme-primary-start: #9f4f32;
   --theme-primary-end: #ca8151;
-  --theme-level-bg-start: #dbc4a2;
-  --theme-level-bg-end: #c8ab82;
-  --theme-level-bar-start: #d2a267;
-  --theme-level-bar-end: #9f4f32;
   --theme-ui-bg: #243630;
   --theme-ui-surface: #f0dfc3;
   --theme-ui-surface-alt: #e7d2b1;
@@ -34,9 +30,9 @@ body, html {
   --theme-ui-text: #2f2017;
   --theme-ui-muted: #6a5541;
   --theme-ui-icon: #9f4f32;
-  --theme-ui-xp-track: #cdb189;
-  --theme-ui-xp-fill-start: #d2a267;
-  --theme-ui-xp-fill-end: #9f4f32;
+  --theme-ui-progress-track: #cdb189;
+  --theme-ui-progress-fill-start: #d2a267;
+  --theme-ui-progress-fill-end: #9f4f32;
   --theme-shadow-rgb: 92, 74, 55;
   --theme-feedback-success: #6f8b6b;
   --theme-feedback-error: #b86a5a;
@@ -126,73 +122,6 @@ h2, h3, h4, h5, h6 {
   font-weight: 500;
   font-family: var(--app-font);
   line-height: 1.15;
-}
-
-/* XP Notification */
-.xp-notification {
-  position: fixed;
-  top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1000;
-  animation: slideDown 0.5s ease, fadeOut 0.5s ease 3.5s forwards;
-}
-
-.xp-content {
-  background: linear-gradient(135deg, var(--theme-primary-start) 0%, var(--theme-primary-end) 100%);
-  color: white;
-  padding: 16px 32px;
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(122, 106, 88, 0.4);
-  text-align: center;
-}
-
-.xp-amount {
-  font-size: 24px;
-  font-weight: 700;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-}
-
-.level-up-text {
-  margin-top: 8px;
-  font-size: 18px;
-  font-weight: 600;
-  animation: pulse 0.6s ease infinite;
-}
-
-.theme-unlocked {
-  margin-top: 8px;
-  font-size: 16px;
-  font-weight: 500;
-  color: #fef3c7;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-}
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-}
-
-@keyframes fadeOut {
-  to {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-10px);
-  }
-}
-
-@keyframes pulse {
-  0%, 100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.05);
-  }
 }
 
 /* Heptagram Board - Diseño SVG Geométrico */
@@ -1659,52 +1588,6 @@ svg g {
   border-color: var(--theme-ui-border);
 }
 
-/* Level Display */
-.level-display {
-  margin-top: 24px;
-  padding: 16px 20px;
-  background: var(--theme-ui-surface);
-  border-radius: 10px;
-  border: 1px solid var(--theme-ui-border);
-  box-shadow: 0 4px 12px rgba(31, 31, 31, 0.08);
-}
-
-.level-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.level-text {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--theme-ui-text);
-  letter-spacing: 0.6px;
-}
-
-.level-xp {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--theme-ui-muted);
-}
-
-.level-bar-container {
-  width: 100%;
-  height: 8px;
-  background: var(--theme-ui-xp-track);
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.level-bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--theme-ui-xp-fill-start) 0%, var(--theme-ui-xp-fill-end) 100%);
-  border-radius: 4px;
-  transition: width 0.5s ease;
-  box-shadow: 0 0 10px rgba(93, 76, 176, 0.35);
-}
-
 .home-menu {
   display: flex;
   flex-direction: column;
@@ -2611,7 +2494,7 @@ svg g {
 .progress-bar {
   width: 100%;
   height: 6px;
-  background: var(--theme-ui-xp-track);
+  background: var(--theme-ui-progress-track);
   border-radius: 3px;
   overflow: hidden;
   margin-bottom: 6px;
@@ -2619,7 +2502,7 @@ svg g {
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--theme-ui-xp-fill-start) 0%, var(--theme-ui-xp-fill-end) 100%);
+  background: linear-gradient(90deg, var(--theme-ui-progress-fill-start) 0%, var(--theme-ui-progress-fill-end) 100%);
   transition: width 0.3s ease;
 }
 
@@ -2792,7 +2675,7 @@ svg g {
 .progress-bar-big {
   width: 100%;
   height: 8px;
-  background: var(--theme-ui-xp-track);
+  background: var(--theme-ui-progress-track);
   border-radius: 4px;
   overflow: hidden;
   margin-bottom: 8px;
@@ -2918,7 +2801,7 @@ svg g {
 .progress-bar-small {
   width: 100%;
   height: 4px;
-  background: var(--theme-ui-xp-track);
+  background: var(--theme-ui-progress-track);
   border-radius: 2px;
   overflow: hidden;
 }
@@ -3101,7 +2984,7 @@ svg g {
   position: relative;
   width: 52px;
   height: 28px;
-  background: var(--theme-ui-xp-track);
+  background: var(--theme-ui-progress-track);
   border: none;
   border-radius: 14px;
   cursor: pointer;

@@ -55,11 +55,6 @@
 }
 .home-page .home-screen .top-bar-spacer:last-child::after { left: 0; right: auto; }
 .home-page .home-header { margin: 0 0 15px; padding: 0; border: 0; }
-.home-page .level-display { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; border-radius: 0; }
-.home-page .level-header { margin-bottom: 5px; gap: 10px; }
-.home-page :is(.level-text, .level-xp) { color: #635540; font: 11px/1.5 var(--app-font); }
-.home-page .level-bar-container { height: 3px; background: #d7c6a9; }
-.home-page .level-bar-fill { background: #738469; box-shadow: none; }
 .home-page .home-menu { gap: 0; }
 .home-page .menu-btn.menu-btn-daily {
   display: flex; flex-direction: column; align-items: stretch; gap: 0;

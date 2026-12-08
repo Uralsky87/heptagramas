@@ -1,6 +1,9 @@
 import { isCatalan } from './edition';
 import type { ExoticsRunState } from '../types';
-import { getExoticsRunState, setExoticsRunState } from '../storage';
+import { openDatabase } from '../storage/db';
+import { writeSave, recordDiscovery, type SaveTransaction } from '../storage/discoveries';
+import { scoreExoticWord, validOnExoticBoard } from './exoticWord';
+import { normalizeWord } from './normalizeWord';
 
 type WindowWithExoticsCache = Window & {
   __exoticsRunCache?: ExoticsRunState | null;
@@ -25,95 +28,76 @@ export function loadExoticsRun(): ExoticsRunState | null {
 /**
  * Precarga el estado de exóticos desde IndexedDB - ASYNC
  */
-export async function preloadExoticsRun(): Promise<void> {
-  try {
-    const state = await getExoticsRunState();
-    
-    if (!state) {
-      getWindowWithExoticsCache().__exoticsRunCache = null;
-      return;
-    }
-    
-    // Validación básica
-    if (!state.runId || !state.puzzle || !Array.isArray(state.foundWords)) {
-      console.warn('[ExoticsStorage] Estado corrupto, eliminando...');
-      await clearExoticsRun();
-      getWindowWithExoticsCache().__exoticsRunCache = null;
-      return;
-    }
-    
-    // Migración: Agregar campos nuevos si no existen
-    if (!state.statsUnlocked) {
-      state.statsUnlocked = { byStartLetter: false, lengthHint: false };
-    } else {
-      if (state.statsUnlocked.lengthHint === undefined) {
-        state.statsUnlocked.lengthHint = false;
-      }
-    }
-    
-    if (!state.uiState) {
-      state.uiState = { lengthHintExpanded: false, byStartLetterExpanded: true, runPanelMinimized: false };
-    } else {
-      if (state.uiState.runPanelMinimized === undefined) {
-        state.uiState.runPanelMinimized = false;
-      }
-    }
-    
-    // Migración: foundWords -> foundWordsAll
-    if (!state.foundWordsAll) {
-      state.foundWordsAll = state.foundWords || [];
-    }
-    
-    // Mantener foundWords por compatibilidad (será deprecated)
-    if (!state.foundWords) {
-      state.foundWords = state.foundWordsAll;
-    }
-    
-    getWindowWithExoticsCache().__exoticsRunCache = state;
-  } catch (error) {
-    console.error('[ExoticsStorage] Error al cargar run:', error);
-    await clearExoticsRun();
-    getWindowWithExoticsCache().__exoticsRunCache = null;
-  }
+function readRun(value: unknown): ExoticsRunState | null {
+  if (!value) return null;
+  const state = value as ExoticsRunState;
+  if (!state.runId || !state.puzzle || !Array.isArray(state.foundWordsAll ?? state.foundWords)) throw new Error('Invalid exotic save');
+  const words = [...new Set([...(state.foundWordsAll ?? []), ...(state.foundWords ?? [])])];
+  return {
+    ...state, foundWords: words, foundWordsAll: words,
+    statsUnlocked: { ...{ byStartLetter: false, lengthHint: false }, ...state.statsUnlocked },
+    uiState: { ...{ lengthHintExpanded: false, byStartLetterExpanded: true, runPanelMinimized: false }, ...state.uiState },
+  };
 }
 
-/**
- * Guardar el estado de la run activa
- */
-export function saveExoticsRun(state: ExoticsRunState): void {
-  // Actualizar cache
+function cacheRun(state: ExoticsRunState | null) {
   getWindowWithExoticsCache().__exoticsRunCache = state;
-  
-  // Guardar async (fire and forget)
-  setExoticsRunState(state).catch((error) => {
-    console.error('[ExoticsStorage] Error al guardar run:', error);
-  });
-  
-  if (import.meta.env.DEV) {
-    console.log('[ExoticsStorage] Run guardada:', {
-      runId: state.runId,
-      extraLetters: state.extraLetters.length,
-      foundWords: state.foundWords.length,
-      scorePoints: state.scorePoints,
-    });
-  }
+  return state;
 }
 
-/**
- * Eliminar la run activa (terminar run)
- */
-export async function clearExoticsRun(): Promise<void> {
-  getWindowWithExoticsCache().__exoticsRunCache = null;
-  
-  try {
-    await setExoticsRunState(null);
-    
-    if (import.meta.env.DEV) {
-      console.log('[ExoticsStorage] Run eliminada');
+export async function preloadExoticsRun() {
+  const db = await openDatabase();
+  return cacheRun(readRun((await db.get('kv', 'exoticsRunState'))?.value));
+}
+
+async function currentRun(tx: SaveTransaction) {
+  return readRun((await tx.objectStore('kv').get('exoticsRunState'))?.value);
+}
+
+async function putRun(tx: SaveTransaction, state: ExoticsRunState) {
+  const next = { ...state, revision: (state.revision ?? 0) + 1 };
+  await tx.objectStore('kv').put({ key: 'exoticsRunState', value: next, updatedAt: Date.now() });
+  return next;
+}
+
+// Abilities, panel state and replacement boards must not overwrite a newer word or resurrect a finished run.
+export async function saveExoticsRun(state: ExoticsRunState) {
+  const result = await writeSave(async tx => {
+    const current = await currentRun(tx);
+    if (!current || current.runId !== state.runId || current.revision !== state.revision) {
+      return { applied: false, state: current };
     }
-  } catch (error) {
-    console.error('[ExoticsStorage] Error al eliminar run:', error);
-  }
+    return { applied: true, state: await putRun(tx, state) };
+  });
+  cacheRun(result.state);
+  return result;
+}
+
+export async function recordExoticWord(expected: ExoticsRunState, input: string, solutionsTotal: number) {
+  const word = normalizeWord(input);
+  const result = await writeSave(async tx => {
+    const current = await currentRun(tx);
+    if (!current || current.runId !== expected.runId || current.boardNumber !== expected.boardNumber
+      || current.puzzle.center !== expected.puzzle.center || current.puzzle.outer.join() !== expected.puzzle.outer.join()
+      || current.extraLetters.join() !== expected.extraLetters.join()) {
+      return { outcome: 'board-changed' as const, state: current };
+    }
+    if (word.length < 3 || !validOnExoticBoard(current, word)) throw new Error('Invalid exotic word');
+    const { outcome, promotion } = await recordDiscovery(tx, word, current.foundWordsAll);
+    if (outcome === 'duplicate-in-game') return { outcome, state: current };
+    const reward = scoreExoticWord(current, word, solutionsTotal);
+    return { outcome, promotion, state: await putRun(tx, reward.state), reward };
+  });
+  cacheRun(result.state);
+  return result;
+}
+
+export async function finishExoticsRun(runId: string) {
+  await writeSave(async tx => {
+    const current = await currentRun(tx);
+    if (current?.runId === runId) await tx.objectStore('kv').delete('exoticsRunState');
+  });
+  await preloadExoticsRun();
 }
 
 /**
@@ -126,7 +110,7 @@ export function hasActiveRun(): boolean {
 /**
  * Crear una nueva run de exóticos
  */
-export function createNewRun(puzzle: ExoticsRunState['puzzle']): ExoticsRunState {
+export async function createNewRun(puzzle: ExoticsRunState['puzzle']): Promise<ExoticsRunState> {
   const newRun: ExoticsRunState = {
     lexicon: isCatalan ? 'ca1' : 'es1',
     runId: generateRunId(),
@@ -156,13 +140,9 @@ export function createNewRun(puzzle: ExoticsRunState['puzzle']): ExoticsRunState
     },
   };
   
-  saveExoticsRun(newRun);
-  
-  if (import.meta.env.DEV) {
-    console.log('[ExoticsStorage] Nueva run creada:', newRun.runId);
-  }
-  
-  return newRun;
+  const state = await writeSave(async tx => (await currentRun(tx)) ?? putRun(tx, newRun));
+  cacheRun(state);
+  return state;
 }
 
 /**

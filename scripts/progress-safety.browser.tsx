@@ -80,13 +80,13 @@ async function run() {
   const dictionary = await loadDictionary('ala\nlata\nrata\noro\nloro\nsol\ntela');
   const db = await openDatabase();
   const nativeGet = db.get.bind(db);
-  const nativePut = db.put.bind(db);
   const expectedAfterReload = sessionStorage.getItem('progress-safety-reload');
   if (expectedAfterReload) {
     const snapshot = JSON.parse(expectedAfterReload);
     equal(await db.getAll('progress_classic'), snapshot.classic, 'Classic records changed after a full page reload');
     equal(await db.getAll('progress_daily'), snapshot.daily, 'Daily records changed after a full page reload');
     equal(await db.getAll('kv'), snapshot.kv, 'Player/other records changed after a full page reload');
+    equal(await db.getAll('discoveries'), snapshot.discoveries, 'Discovery records changed after reload');
     sessionStorage.removeItem('progress-safety-reload');
     return { passed: ['All IndexedDB records survive a full page reload unchanged'] };
   }
@@ -120,7 +120,8 @@ async function run() {
   await select(A);
   await ready(A.title);
   await enter('lata');
-  equal(document.querySelector('.feedback-reward')?.textContent, '+4 XP', 'Word reward is missing');
+  equal(document.querySelector('.unified-feedback-text')?.textContent, 'LATA', 'Accepted word feedback is missing');
+  equal(document.querySelector('.feedback-reward'), null, 'Classic feedback must not award currency');
   await flushPendingWrites();
   const editedA = await db.get('progress_classic', A.id);
   equal(editedA?.foundWords, ['ala', 'lata'], 'New word did not persist');
@@ -167,18 +168,16 @@ async function run() {
   passed.push('A delayed load cannot update another or unmounted game');
 
   // Block the real A write, then switch back before that write completes.
-  let releaseWrite!: () => void;
-  const writeGate = new Promise<void>((resolve) => { releaseWrite = resolve; });
-  let writeStarted = false;
-  db.put = (async (store: string, value: { id?: string }) => {
-    if (store === 'progress_classic' && value.id === A.id) {
-      writeStarted = true;
-      await writeGate;
-    }
-    return nativePut(store as 'progress_classic', value as typeof seedA);
-  }) as typeof db.put;
+  // Hold a real IndexedDB write lock. Acceptance now writes through a multi-store
+  // transaction instead of the old db.put wrapper.
+  let blocked = true;
+  const lock = db.transaction('progress_classic', 'readwrite');
+  async function holdLock() {
+    while (blocked) await lock.store.get(A.id);
+  }
+  const holding = holdLock();
   await enter('rata');
-  await until(() => writeStarted, 'Delayed write did not start');
+  assert(!words().includes('rata'), 'Uncommitted word appeared before the save finished');
   await select(B);
   Array.from(document.querySelectorAll('button')).find((button) => button.textContent === 'Volver')!.click();
   await sleep();
@@ -186,11 +185,12 @@ async function run() {
   mount();
   await sleep(30);
   assert(!document.querySelector('.word-input'), 'Game read stale data before the pending save finished');
-  releaseWrite();
+  blocked = false;
+  await holding;
+  await lock.done;
   await ready(A.title);
   equal(words(), ['ala', 'lata', 'rata'], 'Reopening lost a pending word');
   await flushPendingWrites();
-  db.put = nativePut;
   passed.push('A → B → reopen A waits for pending writes');
 
   const preservedB = await db.get('progress_classic', B.id);
@@ -483,8 +483,8 @@ async function run() {
 
     // Styling must not migrate an existing font preference or recreate daily sessions.
     const playerRecord = await db.get('kv', 'playerState');
-    assert(playerRecord, 'Player record missing before preference compatibility check');
-    const styledPlayer = { ...playerRecord, value: { ...(playerRecord.value as object), settings: { soundEnabled: false, activeTheme: 'default', activeFont: 'system' } } };
+    equal(playerRecord, undefined, 'Playing alone must not create a global player record');
+    const styledPlayer = { key: 'playerState', updatedAt: 123, value: { xpTotal: 740, level: 4, cosmeticsUnlocked: [], settings: { soundEnabled: false, activeTheme: 'default', activeFont: 'system' } } };
     await db.put('kv', styledPlayer);
     const originalSessions = await db.get('kv', 'dailySessions');
     const pinnedPuzzle = ((await import('../src/data/puzzles.json')).default as Puzzle[]).find((puzzle) => puzzle.id === 'daily-001')!;
@@ -499,7 +499,7 @@ async function run() {
     equal(document.querySelector('.daily-miniature>text')?.textContent, pinnedPuzzle.center.toUpperCase(), 'Home ignores the puzzle pinned in the daily session');
     equal(await db.get('kv', 'dailySessions'), pinnedSessions, 'Home rewrote the existing daily session');
     passed.push('Home miniature follows the saved daily session without writing it');
-    await db.put('kv', playerRecord);
+    await db.delete('kv', 'playerState');
     if (originalSessions) await db.put('kv', originalSessions);
     else await db.delete('kv', 'dailySessions');
 
@@ -610,10 +610,10 @@ async function run() {
   } finally {
     window.Date = RealDate;
     db.get = nativeGet;
-    db.put = nativePut;
   }
 
   sessionStorage.setItem('progress-safety-reload', JSON.stringify({
+    discoveries: await db.getAll('discoveries'),
     classic: await db.getAll('progress_classic'), daily: await db.getAll('progress_daily'), kv: await db.getAll('kv'),
   }));
   return { passed };

@@ -1,3 +1,4 @@
+import { forgetStudyRoute } from '../lib/studyVisit';
 /**
  * Export/Import de datos en formato JSON
  */
@@ -5,14 +6,9 @@
 import { openDatabase } from './db';
 import { edition, isCatalan } from '../lib/edition';
 import type { ExportData } from './types';
-import {
-  getPlayerState,
-  getSettings,
-  getExoticsRunState,
-  getDailySessions,
-  listDailyProgress,
-  listClassicProgress,
-} from './api';
+import type { PlayerState, PlayerSettings, ExoticsRunState } from '../types';
+import type { DailySessionsMap } from './types';
+import { saveStores, historicalDiscoveries, migrateDiscoveries, restoreDiscoveries, writeSave } from './discoveries';
 import { SAVE_VERSION } from './types';
 import { flushPendingWrites } from '../lib/storageAdapter';
 
@@ -26,12 +22,15 @@ import { flushPendingWrites } from '../lib/storageAdapter';
 export async function exportToJson(): Promise<ExportData> {
   await flushPendingWrites();
 
-  const playerState = await getPlayerState();
-  const settings = await getSettings();
-  const exoticsRunState = await getExoticsRunState();
-  const dailyProgress = await listDailyProgress();
-  const classicProgress = await listClassicProgress();
-  const dailySessions = await getDailySessions();
+  await migrateDiscoveries();
+  const tx = (await openDatabase()).transaction(saveStores);
+  const kv = tx.objectStore('kv');
+  const [player, preferences, run, sessions, dailyProgress, classicProgress, discoveries] = await Promise.all([
+    kv.get('playerState'), kv.get('settings'), kv.get('exoticsRunState'), kv.get('dailySessions'),
+    tx.objectStore('progress_daily').getAll(), tx.objectStore('progress_classic').getAll(), tx.objectStore('discoveries').getAll(),
+  ]);
+  await tx.done;
+  const playerState = player?.value as PlayerState | undefined;
 
   // PlayerState por defecto si no existe
   const defaultPlayerState: ExportData['data']['playerState'] = {
@@ -55,11 +54,12 @@ export async function exportToJson(): Promise<ExportData> {
       playerState: playerState
         ? { ...playerState, saveVersion: SAVE_VERSION }
         : defaultPlayerState,
-      settings: settings || undefined,
-      exoticsRunState: exoticsRunState || null,
-      daily: dailyProgress,
-      classic: classicProgress,
-      dailySessions: dailySessions || undefined,
+      settings: preferences?.value as PlayerSettings | undefined,
+      exoticsRunState: (run?.value as ExoticsRunState | undefined) ?? null,
+      daily: dailyProgress.sort((a, b) => b.date.localeCompare(a.date)),
+      classic: classicProgress.sort((a, b) => b.lastPlayedAt - a.lastPlayedAt),
+      discoveries,
+      dailySessions: sessions?.value as DailySessionsMap | undefined,
     },
   };
 }
@@ -116,8 +116,8 @@ function validateImportData(data: unknown): asserts data is ExportData {
     throw new Error(isCatalan ? 'Format de còpia desconegut.' : `Schema inválido: esperado "heptagramas-save", recibido "${String(record.schema)}"`);
   }
 
-  if (typeof record.saveVersion !== 'number') {
-    throw new Error(isCatalan ? 'Falta la versió de la còpia.' : 'Falta saveVersion o no es un número');
+  if (record.saveVersion !== 1 && record.saveVersion !== SAVE_VERSION) {
+    throw new Error(isCatalan ? 'Versió de còpia desconeguda.' : 'Versión de copia desconocida.');
   }
 
   const nestedData = record.data;
@@ -130,6 +130,18 @@ function validateImportData(data: unknown): asserts data is ExportData {
 
   if (!dataRecord.playerState || typeof dataRecord.playerState !== 'object') {
     throw new Error(isCatalan ? 'La còpia és incompleta.' : 'Falta campo "data.playerState"');
+  }
+
+  if (record.saveVersion === SAVE_VERSION && (!Array.isArray(dataRecord.discoveries)
+    || !Array.isArray(dataRecord.classic) || !Array.isArray(dataRecord.daily))) {
+    throw new Error(isCatalan ? 'Falta la col·lecció.' : 'Falta la colección.');
+  }
+  const run = dataRecord.exoticsRunState as Partial<ExoticsRunState> | null | undefined;
+  if (run != null && (typeof run.runId !== 'string' || typeof run.puzzle?.center !== 'string'
+    || !Array.isArray(run.puzzle.outer) || !Array.isArray(run.foundWordsAll ?? run.foundWords)
+    || !Array.isArray(run.extraLetters) || !run.milestones || typeof run.xpEarned !== 'number'
+    || typeof run.scorePoints !== 'number')) {
+    throw new Error(isCatalan ? 'Partida exòtica incompleta.' : 'Partida exótica incompleta.');
   }
 
   const player = dataRecord.playerState as Record<string, unknown>;
@@ -162,25 +174,28 @@ export async function importFromJson(
       await flushPendingWrites();
       const days = data.data.daily ?? [];
       const classics = data.data.classic ?? [];
-      const db = await openDatabase();
-      const tx = db.transaction(['kv', 'progress_daily', 'progress_classic'], 'readwrite');
-      try {
+      const historical = historicalDiscoveries(days, classics, data.data.exoticsRunState);
+      const discoveries = data.saveVersion === 1 ? historical : data.data.discoveries!;
+      if (data.saveVersion === SAVE_VERSION) {
+        const counts = new Map(discoveries.map(d => [d.word, d.acceptedCount]));
+        if (historical.some(d => (counts.get(d.word) ?? 0) < d.acceptedCount)) {
+          throw new Error(isCatalan ? 'Col·lecció incompleta.' : 'Colección incompleta.');
+        }
+      }
+      await writeSave(async tx => {
         const kv = tx.objectStore('kv');
         const daily = tx.objectStore('progress_daily');
         const classic = tx.objectStore('progress_classic');
-        await Promise.all([kv.clear(), daily.clear(), classic.clear()]);
+        await Promise.all([kv.clear(), daily.clear(), classic.clear(), tx.objectStore('discoveries').clear()]);
         for (const key of ['playerState', 'settings', 'exoticsRunState', 'dailySessions'] as const) {
           const value = data.data[key];
           if (value) await kv.put({ key, value, updatedAt: Date.now() });
         }
-        for (const record of days) await daily.put(record);
-        for (const record of classics) await classic.put(record);
-        await tx.done;
-      } catch (error) {
-        try { tx.abort(); } catch { /* IndexedDB may already have aborted. */ }
-        await tx.done.catch(() => {});
-        throw error;
-      }
+        for (const record of days) await daily.add(record);
+        for (const record of classics) await classic.add(record);
+        await restoreDiscoveries(tx, discoveries);
+      });
+      forgetStudyRoute();
       return { success: true, message: isCatalan
         ? `Dades importades (${days.length} diaris i ${classics.length} partides de clàssics i especials).`
         : `Datos importados correctamente (${days.length} días, ${classics.length} clásicos)` };

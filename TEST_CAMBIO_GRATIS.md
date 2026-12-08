@@ -8,11 +8,10 @@
 
 ### Bonus único del 50%:
 - **+250 P** al alcanzar el 50% por primera vez
-- **+100 XP** (40% de 250)
 - Solo se da UNA VEZ por puzzle
 
 ### Al cambiar puzzle:
-- ✅ Mantener: `scorePoints` y `xpEarned` acumulados
+- ✅ Mantener: `scorePoints`
 - ❌ Reiniciar: `foundWords`, `streak10Count`, `milestones`
 - Generar nuevo puzzle (50-500 soluciones)
 
@@ -37,7 +36,6 @@
   ...
   🎯 BONUS 50%! → +250 P
   Total P: +[puntos_palabra + 250]
-  XP ganada: +[xp + 100]
   ...
   Progreso: 51% (o más)
 ```
@@ -49,7 +47,6 @@
 
 **Panel Run Info:**
 - Puntos aumentan en +250
-- XP aumenta en +100
 
 **Botón aparece:**
 ```
@@ -91,7 +88,7 @@ Si ya se alcanzó el 50% antes de llegar a 100:
 
 Progreso actual: X/Y palabras
 
-Se MANTENDRÁN tus puntos (XXX P) y XP (XXX)
+Se MANTENDRÁN tus puntos (XXX P)
 Se REINICIARÁ el contador de palabras encontradas para el nuevo puzzle.
 
 [OK] [Cancelar]
@@ -111,20 +108,18 @@ Intentos: X
 ### Después de generación:
 **Mensaje:**
 ```
-✨ ¡Nuevo heptagrama cargado! Tus P y XP se mantienen.
+✨ ¡Nuevo heptagrama cargado! Conservas tus puntos.
 ```
 
 **Console log:**
 ```
-[ExoticsPlay] Puzzle cambiado gratis. P y XP mantenidos: {
+[ExoticsPlay] Puzzle cambiado gratis. Puntos conservados: {
   scorePoints: XXX,
-  xpEarned: XXX
 }
 ```
 
 **Verificar en Panel Run Info:**
 - ✅ Puntos (P): se mantienen
-- ✅ XP Ganada: se mantiene
 - ✅ Encontradas: ahora muestra 0 / [nuevo total]
 
 **Verificar en tablero:**
@@ -168,25 +163,25 @@ Intentos: X
 
 ---
 
-## Test 6: Acumulación de P y XP a través de puzzles
+## Test 6: Acumulación de puntos a través de puzzles
 
 ### Ejemplo de run completa:
 
 #### Puzzle 1:
 - Palabras encontradas: 50/100 (50%)
-- Bonus 50%: +250 P (+100 XP)
+- Bonus 50%: +250 P
 - Hitos 10, 20, 30, 40, 50: +150, +225, +340, +510, +765 P
 - Palabras individuales: ~1500 P
-- **Total Puzzle 1: ~3740 P, ~1496 XP**
+- **Total Puzzle 1: ~3740 P**
 
 #### Cambio gratis → Puzzle 2:
-- Estado inicial: 3740 P, 1496 XP
+- Estado inicial: 3740 P
 - Palabras encontradas: 80/150 (53%)
-- Bonus 50%: +250 P (+100 XP)
+- Bonus 50%: +250 P
 - Hitos 10-80: ~10,000 P
-- **Total Puzzle 2: +13,000 P, +5,200 XP**
+- **Total Puzzle 2: +13,000 P**
 
-#### **Total Run: ~16,740 P, ~6,696 XP**
+#### **Total Run: ~16,740 P**
 
 ---
 
@@ -194,7 +189,7 @@ Intentos: X
 
 ### Bonus del 50%:
 - [ ] Se activa al alcanzar >= 50% de progreso
-- [ ] Da +250 P y +100 XP
+- [ ] Da +250 P
 - [ ] Mensaje: "🎯 ¡50% COMPLETADO! +250 P (GRATIS disponible)"
 - [ ] Log detallado en consola
 - [ ] Solo se da UNA VEZ por puzzle
@@ -209,7 +204,7 @@ Intentos: X
 - [ ] Muestra confirmación con resumen
 - [ ] Genera nuevo puzzle (50-500)
 - [ ] Muestra spinner y progreso durante generación
-- [ ] Mantiene scorePoints y xpEarned
+- [ ] Mantiene scorePoints
 - [ ] Reinicia foundWords a []
 - [ ] Reinicia streak10Count a 0
 - [ ] Reinicia milestones
@@ -219,7 +214,7 @@ Intentos: X
 - [ ] Estado se guarda en localStorage
 - [ ] Al recargar página, mantiene el estado
 - [ ] Botón "Continuar Run" funciona correctamente
-- [ ] P y XP acumulados se mantienen
+- [ ] puntos acumulados se mantienen
 
 ---
 
@@ -227,24 +222,22 @@ Intentos: X
 
 ### Al alcanzar 50%:
 ```javascript
-[ExoticsPlay] 🎯 ¡50% ALCANZADO! Bonus: +250 P (+100 XP)
+[ExoticsPlay] 🎯 ¡50% ALCANZADO! Bonus: +250 P
 [ExoticsPlay] 📊 Palabra aceptada: "palabra"
   Longitud: X
   SuperHepta: false
   Puntos base: XX
   🎯 BONUS 50%! → +250 P
   Total P: +XXX
-  XP ganada: +XXX
-  Nuevos totales: XXXX P, XXXX XP
+  Nuevos totales: XXXX P
   Palabras: XX/XXX
   Progreso: 51%
 ```
 
 ### Al cambiar puzzle:
 ```javascript
-[ExoticsPlay] Puzzle cambiado gratis. P y XP mantenidos: {
+[ExoticsPlay] Puzzle cambiado gratis. Puntos conservados: {
   scorePoints: 3740,
-  xpEarned: 1496
 }
 ```
 
@@ -257,7 +250,6 @@ JSON.parse(localStorage.getItem('exoticsRunState'))
 {
   foundWords: [],
   scorePoints: 3740, // MANTENIDO
-  xpEarned: 1496,    // MANTENIDO
   streak10Count: 0,  // REINICIADO
   milestones: {
     reached50Percent: false,      // REINICIADO

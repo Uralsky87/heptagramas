@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import MenuHeader from './MenuHeader';
 import PageContainer from './layout/PageContainer';
 import { downloadExportJson, importFromJson, clearAllData } from '../storage';
-import { clearRuntimeCaches, flushPendingWrites, loadPlayerState, savePlayerState } from '../lib/storageAdapter';
+import { clearRuntimeCaches, flushPendingWrites, loadPlayerState, saveSoundPreference } from '../lib/storageAdapter';
 import { useLanguage } from '../contexts/useLanguage';
 import { APP_VERSION } from '../lib/appInfo';
 
@@ -68,6 +68,7 @@ export default function Settings({ onBack }: SettingsProps) {
         clearRuntimeCaches();
         showMessage('success', result.message);
         scheduleTimeout(() => {
+          window.history.replaceState({ screen: 'home' }, '');
           window.location.reload();
         }, 2000);
       } else {
@@ -123,15 +124,7 @@ export default function Settings({ onBack }: SettingsProps) {
     setSoundEnabled(newValue);
 
     try {
-      const currentState = loadPlayerState();
-      const updatedState = {
-        ...currentState,
-        settings: {
-          ...currentState.settings,
-          soundEnabled: newValue,
-        },
-      };
-      await savePlayerState(updatedState);
+      await saveSoundPreference(newValue);
     } catch (error) {
       console.error('[Settings] Error al guardar sonido:', error);
       setSoundEnabled(!newValue);

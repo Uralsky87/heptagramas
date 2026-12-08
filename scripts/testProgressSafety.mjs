@@ -1,3 +1,5 @@
+import { testRankVisits } from './testRankVisits.mjs';
+import { testPersonalStudy } from './testPersonalStudy.mjs';
 import { testEditionSwitch } from './testEditionSwitch.mjs';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -24,7 +26,7 @@ const timeout = setTimeout(() => {
   browser?.kill();
   vite?.kill();
   process.exit(1);
-}, 95000);
+}, 150000);
 try {
   let serverOutput = '';
   vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5175', '--strictPort'], {
@@ -129,7 +131,16 @@ try {
   }
   for (const test of reloadReport.passed) console.log(`PASS ${test}`);
   await testEditionSwitch(cdp, events, 'http://127.0.0.1:5175/heptagramas/');
-  console.log(`${report.passed.length + reloadReport.passed.length + 1} browser regression scenarios passed (React StrictMode + IndexedDB).`);
+  const discoveryRun = await cdp('Runtime.evaluate', {
+    expression: "import('/heptagramas/scripts/discoveries.browser.ts').then(m => m.testDiscoveries())",
+    awaitPromise: true, returnByValue: true,
+  });
+  if (discoveryRun.exceptionDetails) throw new Error(discoveryRun.exceptionDetails.exception?.description);
+  const discoveryTests = discoveryRun.result.value;
+  for (const test of discoveryTests) console.log('PASS ' + test);
+  const studyTests = await testPersonalStudy(cdp, events, 'http://127.0.0.1:5175/heptagramas/', process.argv.includes('--capture-palabrarium'));
+  const visitTests = await testRankVisits(cdp, events, 'http://127.0.0.1:5175/heptagramas/', process.argv.includes('--capture-rank-visits'), process.argv.includes('--offline') || process.argv.includes('--capture-rank-visits'));
+  console.log(`${visitTests + studyTests + discoveryTests.length + report.passed.length + reloadReport.passed.length + 1} browser regression scenarios passed (React StrictMode + IndexedDB).`);
 } finally {
   clearTimeout(timeout);
   if (socket?.readyState === WebSocket.OPEN) {

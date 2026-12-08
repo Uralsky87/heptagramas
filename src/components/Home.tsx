@@ -1,5 +1,5 @@
-import { loadPlayerState } from '../lib/storageAdapter';
-import { getLevelProgress } from '../lib/xpSystem';
+import { useStudyProgress } from '../lib/useStudyProgress';
+import GameMark from './icons/GameMark';
 import PageContainer from './layout/PageContainer';
 import TopBar from './TopBar';
 import { useLanguage } from '../contexts/useLanguage';
@@ -15,15 +15,14 @@ import { getDailyKey, getTodayDailyPuzzle } from '../lib/dailySession';
 
 interface HomeProps {
   puzzles?: Puzzle[];
-  onNavigate: (screen: 'daily' | 'classic' | 'exotic' | 'events' | 'special') => void;
+  onNavigate: (screen: 'daily' | 'classic' | 'exotic' | 'events' | 'special' | 'study') => void;
   onNavigateToEvent?: (eventId: string) => void;
   onNavigateToSettings?: () => void;
 }
 
 export default function Home({ puzzles = [], onNavigate, onNavigateToEvent, onNavigateToSettings }: HomeProps) {
   const { t, language } = useLanguage();
-  const playerState = loadPlayerState();
-  const progress = getLevelProgress(playerState.xpTotal);
+  const { progress, status } = useStudyProgress();
   const activeEvents = getActiveEventPuzzles();
   const todayKey = getDailyKey();
   const todayPuzzle = puzzles.length ? getTodayDailyPuzzle(puzzles) : null;
@@ -40,20 +39,17 @@ export default function Home({ puzzles = [], onNavigate, onNavigateToEvent, onNa
         />
 
         <header className="home-header">
-          <div className="level-display">
-            <div className="level-header">
-              <span className="level-text">{t('home.level')} {progress.currentLevel}</span>
-              <span className="level-xp">
-                {progress.xpInCurrentLevel} / {progress.xpNeededForNext} XP
-              </span>
-            </div>
-            <div className="level-bar-container">
-              <div 
-                className="level-bar-fill" 
-                style={{ width: `${progress.progressPercentage}%` }}
-              />
-            </div>
-          </div>
+          <button type="button" className="study-link" onClick={() => onNavigate('study')}>
+            <GameMark kind="pages" />
+            <span className="study-link-copy">
+              <span className="study-link-title">{t('study.title')}</span>
+              <span className="study-link-rank">{progress ? t('study.ranks.' + progress.current.id)
+                : t(status === 'error' ? 'study.error' : 'common.loading')}</span>
+            </span>
+            {progress && <span className="study-link-count">{progress.distinctWords === 1
+              ? t('study.short_one') : t('study.short_many', progress.distinctWords.toLocaleString(language))}</span>}
+            <span className="study-link-arrow" aria-hidden="true">›</span>
+          </button>
         </header>
 
         <div className="home-menu">

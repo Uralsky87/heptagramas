@@ -4,13 +4,13 @@
 
 import { openDB, type IDBPDatabase } from 'idb';
 import { isCatalan } from '../lib/edition';
-import { calculateLevel } from '../lib/xpSystem';
-import type { KVEntry, DailyProgress, ClassicProgress, DailySessionsMap } from './types';
+import type { KVEntry, DailyProgress, ClassicProgress, Discovery, DailySessionsMap } from './types';
 
 const DB_NAME = isCatalan ? 'palabrarium-ca' : 'heptagramas-db';
-const DB_VERSION = isCatalan ? 2 : 1;
+const DB_VERSION = isCatalan ? 3 : 2;
 
 export interface HeptagramasDB {
+  discoveries: { key: string; value: Discovery };
   days: {
     key: string;
     value: { date: string; boardId: string; found: string[]; xp: number };
@@ -61,12 +61,16 @@ export async function openDatabase(): Promise<IDBPDatabase<HeptagramasDB>> {
         db.createObjectStore('progress_classic', { keyPath: 'id' });
         console.log('[DB] ✓ Object store "progress_classic" creado');
       }
+      if (!db.objectStoreNames.contains('discoveries')) {
+        db.createObjectStore('discoveries', { keyPath: 'word' });
+      }
       // Convert the pilot diary inside the version-change transaction. A failed
       // upgrade rolls back both the schema and the converted records.
       if (isCatalan && oldVersion === 1 && db.objectStoreNames.contains('days')) {
         void (async () => {
           const records = await tx.objectStore('days').getAll();
           const sessions: DailySessionsMap = {};
+          // The pilot stored experience per day and had no persisted player level.
           let xpTotal = 0;
           for (const day of records) {
             const date = 'ca-' + day.date;
@@ -81,7 +85,7 @@ export async function openDatabase(): Promise<IDBPDatabase<HeptagramasDB>> {
           const kv = tx.objectStore('kv');
           await kv.put({ key: 'dailySessions', value: sessions, updatedAt: Date.now() });
           await kv.put({ key: 'playerState', updatedAt: Date.now(), value: {
-            xpTotal, level: calculateLevel(xpTotal), cosmeticsUnlocked: [],
+            xpTotal, level: 1, cosmeticsUnlocked: [],
             settings: { soundEnabled: true, activeTheme: 'default', activeFont: 'classic' },
           } });
           db.deleteObjectStore('days');

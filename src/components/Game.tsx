@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import GameStudyVisit, { type Promotion } from './GameStudyVisit';
+import { gameView } from '../lib/studyVisit';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import HeptagramBoardSvg, { type HeptagramBoardHandle } from './HeptagramBoardSvg';
 import WordInput from './WordInput';
 import FoundWordsList from './FoundWordsList';
@@ -9,23 +11,21 @@ import InitialLoadingScreen from './InitialLoadingScreen';
 import MenuHeader from './MenuHeader';
 import GameMark from './icons/GameMark';
 import UnifiedFeedback from './UnifiedFeedback';
-import type { Puzzle, PuzzleProgress } from '../types';
+import type { Puzzle } from '../types';
 import { validateWord, isSuperHepta } from '../lib/validateWord';
 import { catalanKey } from '../lib/catalanLexicon';
 import { getCatalanSpellings } from '../lib/catalanDictionary';
 import { normalizeWord } from '../lib/normalizeWord';
 import {
-  recordCatalanDailyWord,
+  recordPuzzleWord,
+  saveEventLetter,
   loadPuzzleProgress,
-  savePuzzleProgress,
   preloadPuzzleProgress,
   loadPlayerState,
-  savePlayerState,
   flushPendingWrites,
 } from '../lib/storageAdapter';
 import { type DictionaryData } from '../lib/dictionary';
 import { solvePuzzle } from '../lib/solvePuzzle';
-import { calculateLevel } from '../lib/xpSystem';
 import { getDailyKey } from '../lib/dailySession';
 import DefinitionModal from './DefinitionModal';
 import { useLanguage } from '../contexts/useLanguage';
@@ -61,20 +61,21 @@ export default function Game({
 }: GameProps) {
   const { t, language } = useLanguage();
   const [currentPuzzle, setCurrentPuzzle] = useState<Puzzle>(initialPuzzle);
+  const progressId = dailyProgressId ?? currentPuzzle.id;
+  const gameKey = progressId + ':' + currentPuzzle.id;
+  const [promotion, setPromotion] = useState<Promotion | null>(null);
   const [foundWords, setFoundWords] = useState<string[]>([]);
-  const [score, setScore] = useState<number>(0);
   const [achievements, setAchievements] = useState({ superHeptaWords: [] as string[] });
   const [message, setMessage] = useState<string>('');
   const [messageTone, setMessageTone] = useState<FeedbackTone>('neutral');
   const [clickedWord, setClickedWord] = useState('');
   const [showPuzzleSelector, setShowPuzzleSelector] = useState(false);
-  const [shuffle, setShuffle] = useState<{ board: string; letters: string[] } | null>(null);
-  const [showAnswers, setShowAnswers] = useState(false);
+  const [shuffle, setShuffle] = useState<{ board: string; letters: string[] } | null>(() => gameView(gameKey)?.shuffle ?? null);
+  const [showAnswers, setShowAnswers] = useState(() => gameView(gameKey)?.answers ?? false);
   const [selectedAnswerWord, setSelectedAnswerWord] = useState<string | null>(null);
   const [eventExtraLetter, setEventExtraLetter] = useState<string | null>(null);
   // This marker belongs to the loaded snapshot, never to the selected puzzle.
-  const [loadedProgress, setLoadedProgress] = useState<{ id: string; startedAt: string | null } | null>(null);
-  const [hasProgressChanges, setHasProgressChanges] = useState(false);
+  const [loadedProgressId, setLoadedProgressId] = useState<string | null>(null);
   const [progressLoadError, setProgressLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const heptagramRef = useRef<HeptagramBoardHandle>(null);
@@ -90,8 +91,8 @@ export default function Game({
     triggerFeedback,
   } = useSubmissionFeedback();
 
-  const progressId = dailyProgressId ?? currentPuzzle.id;
-  const isProgressReady = loadedProgress?.id === progressId;
+  const activeGame = useRef<symbol | null>(null);
+  const isProgressReady = loadedProgressId === progressId;
   const activeEventConfig = mode === 'special'
     ? eventConfig ?? getEventPuzzleById(progressId) ?? getEventPuzzleById(currentPuzzle.id)
     : null;
@@ -155,6 +156,8 @@ export default function Game({
   }, [activeEventConfig, currentPuzzle, dictionary, eventExtraLetter, isEventExtraLetterUnlocked, language]);
 
   useEffect(() => {
+    const game = Symbol(progressId);
+    activeGame.current = game;
     let cancelled = false;
 
     async function loadProgress() {
@@ -169,15 +172,13 @@ export default function Game({
 
         const progress = loadPuzzleProgress(progressId);
         setFoundWords(progress?.foundWords ?? []);
-        setScore(progress?.score ?? 0);
         setAchievements({ superHeptaWords: mode === 'daily'
           ? (progress?.foundWords ?? []).filter(word => isSuperHepta(word, currentPuzzle))
           : progress?.superHeptaWords ?? [] });
         setEventExtraLetter(progress?.exoticLetter ?? null);
         setClickedWord('');
-        setHasProgressChanges(false);
         setProgressLoadError(null);
-        setLoadedProgress({ id: progressId, startedAt: progress?.startedAt ?? null });
+        setLoadedProgressId(progressId);
       } catch (error) {
         if (cancelled) return;
         console.error('[Game] No se pudo cargar el progreso:', error);
@@ -187,44 +188,17 @@ export default function Game({
 
     void loadProgress();
 
-    return () => { cancelled = true; };
+    return () => { cancelled = true; activeGame.current = null; };
   }, [loadAttempt, progressId, mode, currentPuzzle, t]);
 
-  const savePuzzleProgressState = useCallback(() => {
-    if (!isProgressReady || !hasProgressChanges || (language === 'ca' && mode === 'daily')) return;
-
-    const now = new Date().toISOString();
-    const progress: PuzzleProgress = {
-      foundWords,
-      score,
-      superHeptaWords: achievements.superHeptaWords,
-      startedAt: loadedProgress.startedAt || loadPuzzleProgress(progressId)?.startedAt || now,
-      lastPlayedAt: now,
-      exoticLetter: eventExtraLetter ?? undefined,
-    };
-    savePuzzleProgress(progressId, progress, currentPuzzle.id);
-  }, [achievements.superHeptaWords, currentPuzzle.id, eventExtraLetter, foundWords, hasProgressChanges, isProgressReady, loadedProgress, progressId, score, language, mode]);
-
-  useEffect(() => {
-    if (foundWords.length > 0 || score > 0) {
-      savePuzzleProgressState();
-    }
-  }, [eventExtraLetter, foundWords, savePuzzleProgressState, score]);
-
   const handleSelectPuzzle = (puzzle: Puzzle) => {
-    savePuzzleProgressState();
     if (puzzle.id === currentPuzzle.id) return;
     if (onChangeClassic) { onChangeClassic(puzzle); return; }
     dismissBanner();
     setMessage('');
-    setLoadedProgress(null);
+    setLoadedProgressId(null);
     setProgressLoadError(null);
     setCurrentPuzzle(puzzle);
-  };
-
-  const handleBackButton = () => {
-    savePuzzleProgressState();
-    onBack();
   };
 
   const isPastDaily =
@@ -256,7 +230,7 @@ export default function Game({
   };
 
   const handleLetterClick = (letter: string) => {
-    if (savingDaily.current) return false;
+    if (savingWord.current) return false;
     dismissBanner();
     setClickedWord((prev) => prev + letter.toLowerCase());
   };
@@ -271,13 +245,20 @@ export default function Game({
     setClickedWord((prev) => prev.slice(0, -1));
   };
 
-  const handleOpenEventGift = () => {
+  const handleOpenEventGift = async () => {
     if (!isProgressReady || !eventUnlockLetter || !canOpenEventGift) {
       return;
     }
 
+    const game = activeGame.current;
+    try {
+      await saveEventLetter(progressId, eventUnlockLetter);
+    } catch {
+      if (activeGame.current === game) setMessage(t('game.save_error'));
+      return;
+    }
+    if (activeGame.current !== game) return;
     setEventExtraLetter(eventUnlockLetter);
-    setHasProgressChanges(true);
     setMessage(t('events.gift_letter', eventRewardOpenedTitle, eventUnlockLetter.toUpperCase()));
     setMessageTone('success');
   };
@@ -296,9 +277,9 @@ export default function Game({
     return () => clearTimeout(timer);
   }, [message, resetFeedbackTone]);
 
-  const savingDaily = useRef(false);
+  const savingWord = useRef(false);
   const handleSubmit = async (word: string) => {
-    if (!isProgressReady || savingDaily.current) return;
+    if (!isProgressReady || savingWord.current) return;
 
     const result = validateWord(
       word,
@@ -332,51 +313,39 @@ export default function Game({
     }
 
     const normalized = normalizeWord(word);
-    let wordXP = normalized.length;
-    if (language === 'ca' && mode === 'daily' && dailyDateKey) {
-      savingDaily.current = true;
-      try {
-        const saved = await recordCatalanDailyWord(dailyDateKey, currentPuzzle, normalized);
-        setFoundWords(saved.found);
-        setAchievements({ superHeptaWords: saved.found.filter(w => isSuperHepta(w, currentPuzzle)) });
-        wordXP = saved.earned;
-        if (!wordXP) {
-          triggerFeedback(buildValidationFeedbackIntent({ ok: false, code: 'already-found' }, t));
-          setClickedWord('');
-          return;
+    const game = activeGame.current;
+    savingWord.current = true;
+    try {
+      const saved = await recordPuzzleWord(progressId, currentPuzzle, normalized);
+      if (activeGame.current !== game) return;
+      setFoundWords(saved.found);
+      setAchievements({ superHeptaWords: saved.supers });
+      setClickedWord('');
+      if (saved.outcome === 'duplicate-in-game') {
+        triggerFeedback(buildValidationFeedbackIntent({ ok: false, code: 'already-found' }, t));
+        return;
+      }
+      if (saved.promotion) {
+        const rewards: string[] = [];
+        if (eventUnlockLetter && !isEventExtraLetterUnlocked && saved.found.length === giftUnlockThreshold) {
+          rewards.push(t('events.goal_reached', giftUnlockThreshold, eventRewardOpenText, eventUnlockLetter.toUpperCase()));
         }
-      } catch {
+        if (saved.found.length === puzzleSolutions.length) rewards.push(t('study.board_complete'));
+        setPromotion({ rank: saved.promotion, reward: rewards.join(' · ') });
+      }
+    } catch {
+      if (activeGame.current === game) {
         setMessage(t('game.save_error'));
         setMessageTone('error');
-        return;
-      } finally { savingDaily.current = false; }
-    } else {
-      setHasProgressChanges(true);
-      setFoundWords((prev) => [...prev, normalized].sort());
-      const newXP = playerState.xpTotal + wordXP;
-      playerState.xpTotal = newXP;
-      playerState.level = calculateLevel(newXP);
-      savePlayerState(playerState);
-    }
-    setClickedWord('');
+      }
+      return;
+    } finally { savingWord.current = false; }
 
     const isSH = isSuperHepta(normalized, currentPuzzle);
-
-    if (isSH) {
-      setAchievements((prev) => {
-        if (!prev.superHeptaWords.includes(normalized)) {
-          return { superHeptaWords: [...prev.superHeptaWords, normalized] };
-        }
-        return prev;
-      });
-      setMessage(t('game.super_message'));
-    } else {
-      setMessage('');
-    }
+    setMessage(isSH ? t('game.super_message') : '');
 
     const successIntent = buildSuccessFeedbackIntent(isSH ? 'superhepta' : 'correct');
     successIntent.bannerText = (language === 'ca' ? getCatalanSpellings(normalized)[0] : normalized).toUpperCase();
-    successIntent.reward = `+${wordXP} XP`;
     setMessageTone(successIntent.detailTone);
     triggerFeedback(successIntent, { soundEnabled: playerState.settings.soundEnabled });
   };
@@ -396,13 +365,14 @@ export default function Game({
   }
 
   return (
+    <GameStudyVisit key={gameKey} gameKey={gameKey} view={{ shuffle, answers: showAnswers }} promotion={promotion} dismiss={() => setPromotion(null)}>
     <PageContainer className={`play-page play-${activeEventConfig?.theme ?? mode} ${seasonalPage ? `special-page-theme ${seasonalPage}` : ''}`.trim()}>
       <div className={seasonalPage ? `game-screen special-game-theme ${seasonalPage}` : 'game-screen'}>
       <MenuHeader
         mode={mode === 'special' ? 'events' : mode}
         ornament={activeEventConfig && activeEventConfig.theme !== 'default' ? <GameMark kind={activeEventConfig.theme} /> : undefined}
         title={isHalloweenEvent ? 'Halloween' : mode === 'daily' ? t('common.daily') : mode === 'special' ? t('common.special') : t('home.classic_title')}
-        onBack={handleBackButton}
+        onBack={onBack}
       />
 
       <header className="header game-header">
@@ -535,5 +505,6 @@ export default function Game({
       )}
       </div>
     </PageContainer>
+    </GameStudyVisit>
   );
 }

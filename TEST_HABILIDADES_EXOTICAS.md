@@ -231,18 +231,18 @@
 
 ### Configuración
 - Coste: 350 P
-- Efecto: Genera nuevo puzzle sin perder P ni XP acumulado
+- Efecto: Genera nuevo puzzle conservando los puntos restantes
 - Restricción: Solo disponible ANTES del 50% de progreso
 
 ### Pasos de prueba - Antes del 50%
 1. Empezar un run nuevo
 2. Encontrar algunas palabras (< 50%)
-3. Anotar P y XP actuales (ej: 500 P, 200 XP)
+3. Anotar el saldo actual (p. ej., 500 P)
 4. Abrir panel de habilidades
 5. Hacer clic en "🔮 Nuevo heptagrama — 350 P"
 6. **Resultado esperado**:
    - P se reduce en 350 (ej: 500 - 350 = 150 P)
-   - XP permanece igual (200 XP)
+   - La colección conserva las palabras ya descubiertas
    - Puzzle se regenera (nuevas letras)
    - foundWords se resetea
    - extraLetters se resetea
@@ -258,7 +258,7 @@
 ### Verificaciones
 - [ ] Coste correcto (-350 P)
 - [ ] P se conserva (menos el coste)
-- [ ] XP se conserva intacto
+- [ ] La colección se conserva intacta
 - [ ] Puzzle se regenera con nuevas letras
 - [ ] foundWords se vacía
 - [ ] extraLetters se vacía

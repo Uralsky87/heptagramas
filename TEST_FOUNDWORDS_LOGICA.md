@@ -189,7 +189,7 @@ foundWordsValid = [carro, tarro, torta, ...24 más] (solo 3 inválidas)
 **Preparación:**
 1. Encontrar 50 palabras (foundWordsAll = 50, algunos inválidos)
 2. Alcanzar 50% de progreso → aparece botón GRATIS
-3. Acumular 1200 P, 500 XP
+3. Acumular 1200 P
 
 **Acción:**
 - Click "Cambiar heptagrama (GRATIS)"
@@ -200,7 +200,7 @@ foundWordsValid = [carro, tarro, torta, ...24 más] (solo 3 inválidas)
 - ✅ foundWordsValid = 0
 - ✅ Contador: "0 / XXX"
 - ✅ Lista de palabras vacía
-- ✅ P y XP se MANTIENEN: 1200 P, 500 XP
+- ✅ Se conservan los puntos: 1200 P
 - ✅ Hitos se resetean: streak10Count = 0, reached50Percent = false
 - ✅ Puedes encontrar palabras del puzzle anterior de nuevo
 
@@ -208,7 +208,6 @@ foundWordsValid = [carro, tarro, torta, ...24 más] (solo 3 inválidas)
 ```
 [ExoticsPlay] NEW_PUZZLE: Puzzle cambiado gratis. foundWordsAll reseteado:
   scorePoints: 1200
-  xpEarned: 500
   newOuter: [...]
 ```
 
@@ -233,7 +232,7 @@ Si cambias el centro o todas las letras outer, foundWordsValid = 0:
 ### Edge 3: Comprar nuevo puzzle antes del 50% (350 P)
 - Mismo comportamiento que cambio GRATIS
 - foundWordsAll resetea
-- P se descuenta, pero XP se mantiene
+- Se descuenta el coste de la habilidad del saldo
 
 ---
 

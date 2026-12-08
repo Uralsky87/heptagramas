@@ -1,8 +1,10 @@
+import { forgetStudyRoute } from '../lib/studyVisit';
 /**
  * API de almacenamiento con IndexedDB
  * Funciones CRUD para la aplicación
  */
 
+import { writeSave } from './discoveries';
 import { openDatabase } from './db';
 import type { KVEntry, DailyProgress, ClassicProgress, DailySessionsMap, PlayerStateWithVersion } from './types';
 import type { PlayerSettings, PlayerState, ExoticsRunState } from '../types';
@@ -206,13 +208,12 @@ export async function listClassicProgress(): Promise<ClassicProgress[]> {
 
 export async function clearAllData(): Promise<void> {
   try {
-    const db = await openDatabase();
-    
-    // Limpiar todos los object stores
-    await db.clear('kv');
-    await db.clear('progress_daily');
-    await db.clear('progress_classic');
-    
+    await writeSave(async tx => {
+      await Promise.all([tx.objectStore('kv').clear(), tx.objectStore('progress_daily').clear(),
+        tx.objectStore('progress_classic').clear(), tx.objectStore('discoveries').clear()]);
+    });
+
+    forgetStudyRoute();
     console.log('[Storage] ✓ Todos los datos borrados');
   } catch (error) {
     console.error('[Storage] Error al borrar datos:', error);

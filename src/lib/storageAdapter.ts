@@ -6,7 +6,10 @@
  * con código síncrono existente. Las escrituras son async y se encolan.
  */
 
-import { calculateLevel, calculateSessionXP } from './xpSystem';
+import { edition } from './edition';
+import { normalizeWord } from './normalizeWord';
+import { isSuperHepta } from './validateWord';
+import { writeSave, recordDiscovery } from '../storage/discoveries';
 import type { Puzzle, PuzzleProgress, PlayerState } from '../types';
 import {
   openDatabase,
@@ -273,56 +276,73 @@ export async function savePlayerState(state: PlayerState): Promise<void> {
   }
 }
 
-/**
- * Añade XP al jugador y actualiza el nivel automáticamente
- */
-export async function addXP(xpAmount: number): Promise<PlayerState> {
-  const state = loadPlayerState();
-  state.xpTotal += xpAmount;
-  
-  await savePlayerState(state);
-  return state;
-}
-
-/**
- * Actualiza el nivel del jugador
- */
-export async function updateLevel(newLevel: number): Promise<void> {
-  const state = loadPlayerState();
-  state.level = newLevel;
-  await savePlayerState(state);
-}
-
-// Pilot diaries award session XP and accept each word once across tabs.
-export async function recordCatalanDailyWord(date: string, board: Puzzle, word: string) {
-  const db = await openDatabase();
-  const tx = db.transaction(['progress_daily', 'kv'], 'readwrite');
-  const daily = tx.objectStore('progress_daily');
-  const kv = tx.objectStore('kv');
-  const key = 'ca-' + date;
-  const [previous, entry] = await Promise.all([daily.get(key), kv.get('playerState')]);
-  if (previous?.puzzleId && previous.puzzleId !== board.id) throw new Error('El tauler desat és diferent.');
-  const found: string[] = previous?.foundWords ?? [];
-  const total = board.solutionCount ?? 0;
-  let earned = 0;
-  const player = (entry?.value as PlayerState | undefined) ?? getDefaultPlayerState();
-  if (!found.includes(word)) {
-    const xp = (words: string[]) => calculateSessionXP(words.length, total,
-      words.filter(w => new Set(w).size === 7).length, 'daily').total;
-    const before = xp(found);
-    found.push(word);
-    found.sort();
-    earned = xp(found) - before;
-    player.xpTotal += earned;
-    player.level = calculateLevel(player.xpTotal);
-    const now = Date.now();
-    await daily.put({ date: key, progressId: 'daily-' + key, puzzleId: board.id, foundWords: found,
-      lastPlayedAt: now, totalWords: total, completed: found.length === total });
-    await kv.put({ key: 'playerState', value: player, updatedAt: now });
-  }
-  await tx.done;
+export async function saveSoundPreference(enabled: boolean) {
+  const player = await writeSave(async tx => {
+    const kv = tx.objectStore('kv');
+    const entry = await kv.get('playerState');
+    const state = (entry?.value as PlayerState | undefined) ?? getDefaultPlayerState();
+    state.settings = { ...state.settings, soundEnabled: enabled };
+    await kv.put({ key: 'playerState', value: state, updatedAt: Date.now() });
+    return state;
+  });
   getWindowWithStorageCaches().__playerStateCache = player;
-  return { found, earned };
+}
+
+export async function recordPuzzleWord(progressId: string, board: Puzzle, input: string) {
+  const word = normalizeWord(input);
+  const result = await writeSave(async tx => {
+    const now = Date.now();
+    const daily = tx.objectStore('progress_daily');
+    const classic = tx.objectStore('progress_classic');
+    const match = /^daily-((?:(?:es|ca|en)-)?\d{4}-\d{2}-\d{2})$/.exec(progressId);
+    const date = match?.[1];
+    let savedDay = date ? await daily.get(date) : undefined;
+    let alias: DailyProgress | undefined;
+    if (date && edition === 'es' && /^(?:es-)?\d{4}-/.test(date)) {
+      alias = await daily.get(date.startsWith('es-') ? date.slice(3) : 'es-' + date);
+      if (alias?.puzzleId && alias.puzzleId !== board.id) alias = undefined;
+    }
+    const previous = date ? undefined : await classic.get(progressId);
+    if (savedDay?.puzzleId && savedDay.puzzleId !== board.id) throw new Error('Saved board changed');
+    const found = [...new Set([...(savedDay?.foundWords ?? previous?.foundWords ?? []), ...(alias?.foundWords ?? [])])];
+    savedDay ??= alias;
+    const { outcome, promotion } = await recordDiscovery(tx, word, found);
+    const supers = previous?.superHeptaWords ?? found.filter(w => isSuperHepta(w, board));
+    if (outcome !== 'duplicate-in-game') {
+      found.push(word);
+      found.sort();
+      if (isSuperHepta(word, board) && !supers.includes(word)) supers.push(word);
+      if (date) {
+        const total = board.solutionCount ?? 0;
+        await daily.put({ completed: false, ...savedDay, date, progressId, puzzleId: board.id, foundWords: found,
+          lastPlayedAt: now, ...(edition === 'ca' ? { totalWords: total, completed: found.length === total } : {}) });
+      } else {
+        await classic.put({ completed: false, startedAt: now, score: 0, ...previous, id: progressId,
+          foundWords: found, superHeptaWords: supers, lastPlayedAt: now });
+      }
+    }
+    const lastPlayedAt = outcome === 'duplicate-in-game' ? (previous?.lastPlayedAt ?? savedDay?.lastPlayedAt ?? now) : now;
+    const progress: PuzzleProgress = {
+      foundWords: found, superHeptaWords: supers, score: previous?.score ?? 0,
+      startedAt: new Date(previous?.startedAt ?? lastPlayedAt).toISOString(),
+      lastPlayedAt: new Date(lastPlayedAt).toISOString(), exoticLetter: previous?.exoticLetter,
+    };
+    return { found, supers, outcome, promotion, progress };
+  });
+  progressCache.set(progressId, result.progress);
+  return result;
+}
+
+// Gifts modify one field, so a concurrent word submission can never be overwritten by a UI snapshot.
+export async function saveEventLetter(id: string, letter: string) {
+  const db = await openDatabase();
+  const tx = db.transaction('progress_classic', 'readwrite');
+  const saved = await tx.store.get(id);
+  if (!saved) throw new Error('Missing event progress');
+  await tx.store.put({ ...saved, exoticLetter: letter, lastPlayedAt: Date.now() });
+  await tx.done;
+  const cached = progressCache.get(id);
+  if (cached) progressCache.set(id, { ...cached, exoticLetter: letter });
 }
 
 function getDefaultPlayerState(): PlayerState {

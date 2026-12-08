@@ -18,7 +18,7 @@
 - El bloque inferior de letras extra se mantiene intacto
 
 ✅ **Vista minimizada compacta**
-- Muestra: "Run Activa | P: XXX | XP: YYY | [Habilidades] | (chevron)"
+- Muestra: "Run Activa | P: XXX | [Habilidades] | (chevron)"
 - Botón Habilidades siempre visible
 - Botón "Terminar Run" dentro del desplegable
 
@@ -69,7 +69,6 @@ uiState: {
   <div className="run-panel-minimized">
     <span className="run-title">🎮 Run Activa</span>
     <span className="run-compact-stat">P: {runState.scorePoints}</span>
-    <span className="run-compact-stat">XP: {runState.xpEarned}</span>
     <button className="btn-abilities-compact" onClick={...}>
       ⚡ Habilidades
     </button>
@@ -110,7 +109,7 @@ onClick={() => {
 - `.btn-toggle-panel` - botón chevron (▲/▼)
 - `.run-panel-minimized` - vista compacta del panel
 - `.run-title` - título en vista minimizada
-- `.run-compact-stat` - stats compactas (P: XXX, XP: YYY)
+- `.run-compact-stat` - stats compactas (P: XXX)
 - `.btn-abilities-compact` - botón Habilidades en vista minimizada
 
 ---
@@ -140,7 +139,6 @@ onClick={() => {
 - ✅ Muestra vista compacta:
   - Título "🎮 Run Activa"
   - "P: XXX"
-  - "XP: YYY"
   - Botón "⚡ Habilidades"
   - Botón ▼ para expandir
 - ✅ Botón "Terminar Run" NO visible
@@ -153,7 +151,7 @@ onClick={() => {
 - ✅ Panel se expande
 - ✅ Muestra vista completa:
   - Título + botón ▲
-  - Stats de Puntos y XP
+  - Saldo de puntos
   - Botón "Cambiar heptagrama" (si aplica)
   - Botón "Habilidades"
   - Botón "Terminar Run"
@@ -179,7 +177,7 @@ onClick={() => {
 2. Revisar las stats mostradas
 
 **Esperado:**
-- ✅ Solo se muestran 2 stats: "Puntos (P)" y "XP Ganada"
+- ✅ Se muestra el saldo de puntos (P)
 - ✅ NO aparece "Letras extra: N" en el panel
 - ✅ Panel lila no muestra contador de letras extra
 
@@ -201,7 +199,7 @@ onClick={() => {
 ```
 [Panel Run Activa]
 ├─ Título + chevron
-├─ Stats (P, XP) ← sin contador extra
+├─ Saldo (P) ← sin contador extra
 ├─ Botones (Cambiar, Habilidades, Terminar)
 └─ Letras Extra: [Z] [Q] ← este bloque se mantiene
 ```
@@ -247,7 +245,6 @@ onClick={() => {
 ║ Puntos (P)             ║
 ║      1250              ║
 ║                        ║
-║ XP Ganada              ║
 ║       500              ║
 ║                        ║
 ║ [✨ Cambiar (GRATIS)]  ║  ← si aplica
@@ -267,7 +264,6 @@ onClick={() => {
 ║ 🎮 Run Activa          ║
 ║────────────────────────║
 ║ P: 1250                ║
-║ XP: 500                ║
 ║ [⚡ Habilidades]        ║
 ║ [▼]                    ║
 ╚════════════════════════╝

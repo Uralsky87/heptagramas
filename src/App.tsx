@@ -5,6 +5,8 @@ import './styles/baseStyle.css';
 import './styles/christmas.css';
 import './styles/menus.css';
 import './styles/mobilePlay.css';
+import './styles/personalStudy.css';
+import PersonalStudy from './components/PersonalStudy';
 import Home from './components/Home';
 import Game from './components/Game';
 import DailyScreen from './components/DailyScreen';
@@ -28,9 +30,11 @@ import { getDailyKey, getDailySession, getPuzzleForDailySession, preloadDailySes
 import { applyTheme, getThemeById } from './lib/themes';
 import { applyFont } from './lib/fonts';
 import { runAppVersionMigrations } from './lib/appVersionMigrations';
+import { migrateDiscoveries } from './storage/discoveries';
 import { migrateFromLocalStorage, getPlayerState, openDatabase, setPlayerState } from './storage';
 import { loadExoticsRun, preloadExoticsRun } from './lib/exoticsStorage';
-import { loadPuzzleProgress } from './lib/storageAdapter';
+import { readStudyBookmark, forgetStudyRoute, type GameRoute } from './lib/studyVisit';
+import { loadPuzzleProgress, preloadPuzzleProgress } from './lib/storageAdapter';
 import { prepareEventEntry } from './lib/eventEntry';
 import { getEventProgressId, getEventPuzzleAvailability, getEventPuzzleById, MOTHERS_DAY_PROGRESS_ID } from './lib/specialPuzzles';
 
@@ -41,7 +45,7 @@ if (import.meta.env.DEV) {
   import('./lib/testExoticsScoring');
 }
 
-type Screen = 'home' | 'daily' | 'daily-game' | 'classic' | 'classic-game' | 'exotic' | 'exotic-play' | 'events' | 'event-detail' | 'event-game' | 'special' | 'special-game' | 'settings';
+type Screen = 'home' | 'study' | 'daily' | 'daily-game' | 'classic' | 'classic-game' | 'exotic' | 'exotic-play' | 'events' | 'event-detail' | 'event-game' | 'special' | 'special-game' | 'settings';
 
 interface AppHistoryState {
   edition?: 'ca' | 'es';
@@ -49,11 +53,14 @@ interface AppHistoryState {
   dailyDateKey?: string;
   classicPuzzleId?: string;
   eventId?: string;
+  eventProgressId?: string;
 }
 
 const HOME_HISTORY_STATE: AppHistoryState = { screen: 'home' };
 
 export default function App() {
+  const [coldVisit] = useState(() => history.state === null && (matchMedia('(display-mode: standalone)').matches
+    || (navigator as Navigator & { standalone?: boolean }).standalone) ? readStudyBookmark() : null);
   const [currentScreen, setCurrentScreen] = useState<Screen>('home');
   const [selectedClassicPuzzle, setSelectedClassicPuzzle] = useState<Puzzle | null>(null);
   const [selectedDailyDateKey, setSelectedDailyDateKey] = useState<string | null>(null);
@@ -198,8 +205,8 @@ export default function App() {
       return;
     }
 
-    if (nextScreen === 'settings') {
-      setNavigationStack(['home', 'settings']);
+    if (nextScreen === 'settings' || nextScreen === 'study') {
+      setNavigationStack(['home', nextScreen]);
       return;
     }
 
@@ -252,11 +259,17 @@ export default function App() {
           applyFont(playerState.settings.activeFont || 'classic');
         }
 
+        await migrateDiscoveries();
+
         // Precargar sesiones diarias
         await preloadDailySessions();
 
         // Precargar exotics run
         await preloadExoticsRun();
+        const resume = coldVisit ?? history.state;
+        if (resume?.edition === edition && resume.studyReturn && resume.eventProgressId) {
+          await preloadPuzzleProgress(resume.eventProgressId, { throwOnError: true });
+        }
 
         setIsHydrated(true);
         console.log('[App] Almacenamiento inicializado');
@@ -267,13 +280,36 @@ export default function App() {
     }
 
     initialize();
-  }, [t]);
+  }, [t, coldVisit]);
 
   const restoredRoute = useRef(false);
   useEffect(() => {
-    if (!isCatalan || !isHydrated || !puzzles || restoredRoute.current) return;
+    if (!isHydrated || !puzzles || restoredRoute.current) return;
     restoredRoute.current = true;
-    const route = history.state;
+    let route = history.state;
+    const saved: GameRoute | null = coldVisit ?? (route?.studyReturn && route.edition === edition ? route : null);
+    if (saved) {
+      // A reopened PWA may have a fresh browser history. Recreate the return destination first.
+      if (saved.screen === 'exotic-play') {
+        const run = loadExoticsRun();
+        if (!run || saved.studyReturn.gameKey !== run.runId + ':' + (run.boardNumber ?? 0)) {
+          forgetStudyRoute(saved.studyReturn.token);
+          history.replaceState(HOME_HISTORY_STATE, '');
+          return;
+        }
+      }
+      if (coldVisit) {
+        history.replaceState(HOME_HISTORY_STATE, '');
+        history.pushState({ ...saved, studyOpen: false }, '');
+        if (saved.studyOpen) history.pushState(saved, '');
+      }
+      route = saved;
+    }
+    if (!isCatalan && route?.screen !== 'study' && !saved) {
+      // Spanish startup displays Home; its history entry must describe the visible screen.
+      if (route?.screen !== 'home') history.replaceState(HOME_HISTORY_STATE, '');
+      return;
+    }
     if (route?.screen === 'ca-daily' && /^\d{4}-\d{2}-\d{2}$/.test(route.caDate)) {
       const converted = { screen: 'daily-game', dailyDateKey: route.caDate, edition } as const;
       history.replaceState(converted, '');
@@ -281,7 +317,7 @@ export default function App() {
     } else if (route?.edition === edition) {
       updateScreenFromHistory(route);
     }
-  }, [isHydrated, puzzles, updateScreenFromHistory]);
+  }, [isHydrated, puzzles, updateScreenFromHistory, coldVisit]);
 
   // Manejar el botón "atrás" del navegador/móvil
   useEffect(() => {
@@ -425,7 +461,7 @@ export default function App() {
       setSelectedEventId(eventId);
       setCurrentScreen(screen);
       setNavigationStack((prev) => [...prev, screen]);
-      pushHistoryState({ screen, eventId });
+      pushHistoryState({ screen, eventId, eventProgressId: play ? getEventProgressId(event) : undefined });
       setEventEntry(null);
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -475,7 +511,8 @@ export default function App() {
 
   let screenContent: React.ReactNode;
   const selectedEvent = getEventPuzzleById(selectedEventId ?? MOTHERS_DAY_PROGRESS_ID);
-  const selectedEventProgressId = selectedEvent ? getEventProgressId(selectedEvent) : null;
+  const selectedEventProgressId = selectedEvent ? (currentScreen === 'event-game' || currentScreen === 'special-game')
+    ? history.state?.eventProgressId ?? getEventProgressId(selectedEvent) : getEventProgressId(selectedEvent) : null;
   const selectedEventProgress = selectedEventProgressId ? loadPuzzleProgress(selectedEventProgressId) : null;
   const selectedEventAvailability = selectedEvent
     ? getEventPuzzleAvailability(selectedEvent, selectedEventProgress)
@@ -499,6 +536,8 @@ export default function App() {
         onNavigateToSettings={handleNavigateToSettings}
       />
     );
+  } else if (currentScreen === 'study') {
+    screenContent = <PersonalStudy onBack={handleBackToHome} />;
   } else if (currentScreen === 'settings') {
     screenContent = <Settings onBack={handleBackToHome} />;
   } else if (currentScreen === 'daily') {

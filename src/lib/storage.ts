@@ -185,29 +185,6 @@ export function savePlayerState(state: PlayerState): void {
   }
 }
 
-/**
- * Añade XP al jugador y actualiza el nivel automáticamente
- */
-export function addXP(xpAmount: number): PlayerState {
-  const state = loadPlayerState();
-  state.xpTotal += xpAmount;
-  
-  // Recalcular nivel basado en XP total
-  // (esto se hace en el componente que usa xpSystem.calculateLevel)
-  
-  savePlayerState(state);
-  return state;
-}
-
-/**
- * Actualiza el nivel del jugador
- */
-export function updateLevel(newLevel: number): void {
-  const state = loadPlayerState();
-  state.level = newLevel;
-  savePlayerState(state);
-}
-
 function getDefaultPlayerState(): PlayerState {
   return {
     xpTotal: 0,

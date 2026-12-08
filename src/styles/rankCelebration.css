@@ -1,0 +1,12 @@
+.rank-celebration { text-align: center; }
+.rank-celebration .paper-dialog-header { justify-content: center; }
+.rank-word-count { margin: 15px 0 3px; color: var(--ink-terracotta); font: 600 13px/1.4 var(--app-font); }
+.rank-celebration h3 { margin: 3px 0 12px; color: var(--ink-pine); text-wrap: balance; font: normal 26px/1.1 var(--base-heading); }
+.rank-celebration .study-room { border-radius: 3px; }
+.rank-unlock { margin: 13px 0 17px; color: var(--ink-pine); font: italic 18px/1.35 var(--base-heading); }
+.rank-game-reward { color: var(--ink-muted); font: 14px/1.4 var(--app-font); }
+@media (max-width: 380px) {
+  .rank-celebration { max-height: 92dvh; }
+  .rank-celebration .paper-dialog-body { padding: 14px; }
+  .rank-celebration .confirmation-actions button { flex-basis: 100%; }
+}

@@ -1,0 +1,28 @@
+.study-room {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+}
+.personal-study .study-room {
+  box-sizing: border-box;
+  background: #425344;
+  border: 1px solid #78694e;
+  border-radius: 3px;
+  box-shadow: 0 0 0 3px var(--paper-surface), 0 0 0 4px var(--paper-rule);
+  margin: 0 auto 15px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .study-fire {
+    animation: study-flames 4.7s ease-in-out infinite alternate;
+  }
+  .study-hearth-glow { animation: study-firelight 6.3s ease-in-out infinite alternate; }
+  .study-steam { animation: study-steam-rise 5.8s ease-in-out infinite alternate; }
+}
+@keyframes study-flames {
+  0% { opacity: .46; }
+  62% { opacity: 1; }
+  100% { opacity: .67; }
+}
+@keyframes study-firelight { from { opacity: .73; } to { opacity: 1; } }
+@keyframes study-steam-rise { from { opacity: .12; } to { opacity: .94; } }

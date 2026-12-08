@@ -29,7 +29,7 @@ export async function testEditionSwitch(cdp, events, base) {
   const snapshot = () => evaluate(`(async () => {
     const { openDatabase } = await import('${base}src/storage/db.ts');
     const db = await openDatabase();
-    return Promise.all(['kv','progress_classic','progress_daily'].map(store => db.getAll(store)));
+    return Promise.all(['kv','progress_classic','progress_daily','discoveries'].map(store => db.getAll(store)));
   })()`);
   const es = await snapshot();
   await evaluate(`(async () => {
@@ -72,7 +72,9 @@ export async function testEditionSwitch(cdp, events, base) {
     })()`);
     assert.ok(fits, 'Footer controls should fit around the centered version at ' + width + 'px');
   }
-  assert.equal(await evaluate("document.querySelector('.level-xp').textContent.trim()"), '10 / 100 XP');
+  const playerXP = () => evaluate(`import('${base}src/storage/api.ts').then(async m => (await m.getPlayerState()).xpTotal)`);
+  await until("document.querySelector('.study-link-count')?.textContent === '1 paraula diferent'");
+  assert.equal(await playerXP(), 10);
   assert.equal(await evaluate("document.querySelectorAll('.home-mode-link').length"), 3);
   assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
   await click('.menu-btn-daily');
@@ -96,7 +98,16 @@ export async function testEditionSwitch(cdp, events, base) {
   await click('.definition-close');
   await click('.top-bar-btn-left');
   await click('.daily-menu .top-bar-btn-left');
-  await until("document.querySelector('.level-xp')?.textContent.trim() === '20 / 100 XP'");
+  await until("document.querySelector('.study-link-count')?.textContent === '2 paraules diferents'");
+  assert.equal(await playerXP(), 10);
+  await click('.study-link');
+  await until("document.querySelector('#study-rank')?.textContent === 'Aprenent de lletres'");
+  const studyReloaded = new Promise(resolve => events.set('Page.loadEventFired', resolve));
+  await cdp('Page.reload');
+  await studyReloaded;
+  await until("document.querySelector('.personal-study .menu-header h1')?.textContent === 'El meu Palabrarium' && document.querySelectorAll('.study-counts dd').length === 2");
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('.study-counts dd')].map(e => e.textContent)"), ['2','2']);
+  await click('.personal-study .top-bar-btn-left');
   await click('.menu-btn-classic');
   await click('.classic-section-card');
   await click('.puzzle-card .btn-play');
@@ -109,6 +120,18 @@ export async function testEditionSwitch(cdp, events, base) {
   await click('.btn-abilities-header');
   assert.ok(await evaluate("document.querySelector('.abilities-list').innerText.includes('Tria una lletra addicional')"));
   await click('.btn-close-panel');
+  const exoticWord = await evaluate(`(async () => {
+    const { loadExoticsRun } = await import('${base}src/lib/exoticsStorage.ts');
+    const { getCatalanDictionary } = await import('${base}src/lib/catalanDictionary.ts');
+    const { solvePuzzle } = await import('${base}src/lib/solvePuzzle.ts');
+    const run = loadExoticsRun();
+    return solvePuzzle(run.puzzle.center, run.puzzle.outer, await getCatalanDictionary(), 3, false)
+      .find(w => !['bar','braç','pessebre'].includes(w));
+  })()`);
+  assert.ok(exoticWord);
+  await enter(exoticWord);
+  await until("document.querySelector('.feedback-reward')?.textContent.endsWith(' P')");
+  await until("document.querySelector('.found-word-button') !== null");
   await click('.top-bar-btn-left');
   await click('.exotic-menu .top-bar-btn-left');
   await click('.menu-btn-events');
@@ -117,6 +140,13 @@ export async function testEditionSwitch(cdp, events, base) {
   await until("document.querySelector('.play-christmas .word-input') !== null");
   await enter('pessebre');
   await until("document.querySelector('.found-word-button')?.textContent === 'pessebre'");
+  const collection = await evaluate(`(async () => {
+    const { getDiscoveryStats, listDiscoveries } = await import('${base}src/storage/discoveries.ts');
+    const { normalizeWord } = await import('${base}src/lib/normalizeWord.ts');
+    return [await getDiscoveryStats(), (await listDiscoveries()).map(r => r.word), normalizeWord('BRAC\\u0327'),
+      normalizeWord('COL·LEGI'), normalizeWord('RAÏM')];
+  })()`);
+  assert.deepEqual(collection, [{ distinctWords: 4, totalAccepted: 4 }, ['bar','braç','pessebre',exoticWord].sort(), 'braç','collegi','raim']);
   const backups = await evaluate(`(async () => {
     const { exportToJson, importFromJson } = await import('${base}src/storage/exportImport.ts');
     const backup = await exportToJson();
@@ -138,5 +168,5 @@ export async function testEditionSwitch(cdp, events, base) {
   await click('.confirm-action');
   await until("document.documentElement.lang === 'es' && document.querySelector('.home-footer') && !document.querySelector('.edition-opening')");
   assert.deepEqual(await snapshot(), es);
-  console.log('PASS Catalan pilot migration, dictionary, XP, reload, classics, exotic abilities, seasonal play, backup isolation and return to Spanish');
+  console.log('PASS Catalan pilot migration, dictionary, frozen pilot XP, reload, classics, exotic abilities, seasonal play, backup isolation and return to Spanish');
 }

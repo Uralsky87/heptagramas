@@ -20,8 +20,9 @@ export interface PuzzleProgress {
 }
 
 export interface PlayerState {
-  xpTotal: number;
-  level: number;
+  // Legacy v1/v2 backup fields. Gameplay must never update these values.
+  readonly xpTotal: number;
+  readonly level: number;
   cosmeticsUnlocked: string[];
   settings: PlayerSettings;
 }
@@ -56,6 +57,8 @@ export interface ExoticPuzzle {
 }
 
 export interface ExoticsRunState {
+  revision?: number; // Optimistic concurrency for changes to this run
+  boardNumber?: number; // Advances only when a new heptagram replaces the previous one
   lexicon?: 'es1' | 'ca1';
   runId: string; // UUID único para esta run
   startedAt: string; // ISO timestamp
@@ -65,7 +68,7 @@ export interface ExoticsRunState {
   foundWords: string[]; // DEPRECATED - mantener por compatibilidad, usar foundWordsAll
   foundWordsAll: string[]; // Todas las palabras encontradas históricamente en este puzzle
   scorePoints: number; // Puntos acumulados (P)
-  xpEarned: number; // XP acumulado durante esta run (no se suma a global hasta terminar)
+  readonly xpEarned: number; // Preserved for v1/v2 backup compatibility.
   streak10Count: number; // Cuántos hitos de 10 palabras se han cobrado
   milestones: {
     reached50Percent: boolean; // Si ya alcanzó el 50% en este puzzle

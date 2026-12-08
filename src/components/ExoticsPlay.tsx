@@ -1,6 +1,8 @@
+import GameStudyVisit, { type Promotion } from './GameStudyVisit';
+import { gameView } from '../lib/studyVisit';
 import { getCatalanSpellings } from '../lib/catalanDictionary';
 import { isCatalan } from '../lib/edition';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import HeptagramBoardSvg, { type HeptagramBoardHandle } from './HeptagramBoardSvg';
 import WordInput from './WordInput';
 import WordToolIcon from './icons/WordToolIcon';
@@ -14,11 +16,11 @@ import UnifiedFeedback from './UnifiedFeedback';
 import type { ValidationResult, ExoticsRunState } from '../types';
 import { normalizeWord } from '../lib/normalizeWord';
 import { normalizeChar } from '../lib/normalizeChar';
-import { loadPlayerState, savePlayerState } from '../lib/storageAdapter';
-import { loadExoticsRun, saveExoticsRun, clearExoticsRun } from '../lib/exoticsStorage';
+import { loadPlayerState } from '../lib/storageAdapter';
+import { loadExoticsRun, saveExoticsRun, finishExoticsRun, recordExoticWord } from '../lib/exoticsStorage';
 import { solvePuzzle } from '../lib/solvePuzzle';
 import { generateExoticPuzzle } from '../lib/generateExoticPuzzle';
-import { calculateLevel } from '../lib/xpSystem';
+import { validOnExoticBoard } from '../lib/exoticWord';
 import type { DictionaryData } from '../lib/dictionary';
 import { useLanguage } from '../contexts/useLanguage';
 import type { FeedbackTone } from '../lib/feedback';
@@ -55,11 +57,13 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
   const { t } = useLanguage();
   const { ask, notice, dialog } = useGameDialog();
   const [runState, setRunState] = useState<ExoticsRunState | null>(() => loadExoticsRun());
+  const gameKey = runState ? runState.runId + ':' + (runState.boardNumber ?? 0) : '';
+  const [promotion, setPromotion] = useState<Promotion | null>(null);
   const [message, setMessage] = useState<string>('');
   const [messageTone, setMessageTone] = useState<FeedbackTone>('neutral');
   const [clickedWord, setClickedWord] = useState('');
   const [puzzleSolutions, setPuzzleSolutions] = useState<string[]>([]);
-  const [shuffleSeed, setShuffleSeed] = useState(0); // Solo guardamos un seed para shuffle
+  const [shuffleSeed, setShuffleSeed] = useState(() => gameView(gameKey)?.shuffleSeed ?? 0); // Solo guardamos un seed para shuffle
   const [, setIsGeneratingNewPuzzle] = useState(false);
   const [, setGenerationProgress] = useState({ attempts: 0, lastCount: 0 });
   const [showAbilitiesPanel, setShowAbilitiesPanel] = useState(false);
@@ -84,6 +88,17 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
     successAnimation,
     triggerFeedback,
   } = useSubmissionFeedback();
+
+  const persistRun = useCallback(async (next: ExoticsRunState) => {
+    try {
+      const result = await saveExoticsRun(next);
+      setRunState(result.state);
+      if (result.applied) return true;
+    } catch { /* Leave the last confirmed state available for retry. */ }
+    setMessage(t('game.save_error'));
+    setMessageTone('error');
+    return false;
+  }, [t]);
 
   const scheduleTimeout = (callback: () => void, delay: number) => {
     const id = window.setTimeout(callback, delay);
@@ -158,8 +173,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       
       if (runState.solutionsTotal !== cachedSolutions.length) {
         const updatedRun = { ...runState, solutionsTotal: cachedSolutions.length };
-        setRunState(updatedRun);
-        saveExoticsRun(updatedRun);
+        void persistRun(updatedRun);
       }
       
       if (import.meta.env.DEV) {
@@ -187,8 +201,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       
       if (runState.solutionsTotal !== solutions.length) {
         const updatedRun = { ...runState, solutionsTotal: solutions.length };
-        setRunState(updatedRun);
-        saveExoticsRun(updatedRun);
+        void persistRun(updatedRun);
       }
       
       if (import.meta.env.DEV) {
@@ -202,16 +215,11 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
     }, 10); // Pequeño delay para permitir que se muestre el loading
     
     return () => clearTimeout(timer);
-  }, [runState, dictionary]);
+  }, [runState, dictionary, persistRun]);
 
-  // Guardar automáticamente cuando cambia el estado
-  useEffect(() => {
-    if (runState && runState.foundWords.length > 0) {
-      saveExoticsRun(runState);
-    }
-  }, [runState]);
-
+  const submittingWord = useRef(false);
   const handleLetterClick = (letter: string) => {
+    if (submittingWord.current) return;
     dismissBanner();
     setClickedWord(prev => prev + letter.toLowerCase());
   };
@@ -232,32 +240,10 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
    * Verifica si una palabra (normalizada) es válida con el set ACTUAL de letras
    */
   const isWordValidWithCurrentLetters = (normalizedWord: string): boolean => {
-    if (!runState) return false;
-    
-    const normalizedCenter = normalizeChar(runState.puzzle.center, true);
-    const normalizedOuter = runState.puzzle.outer.map(l => normalizeChar(l, true));
-    const normalizedExtra = runState.extraLetters.map(l => normalizeChar(l, true));
-    const allowedSet = new Set([normalizedCenter, ...normalizedOuter, ...normalizedExtra]);
-    
-    // Debe contener centro
-    if (!normalizedWord.includes(normalizedCenter)) return false;
-    
-    // Solo puede usar letras permitidas
-    for (let i = 0; i < normalizedWord.length; i++) {
-      if (!allowedSet.has(normalizedWord[i])) return false;
-    }
-    
-    return true;
+    return Boolean(runState && validOnExoticBoard(runState, normalizedWord));
   };
 
-  /**
-   * Calcular palabras válidas con el set ACTUAL de letras
-   * (de todas las palabras históricamente encontradas)
-   */
-  const getFoundWordsValid = (): string[] => {
-    if (!runState) return [];
-    return runState.foundWordsAll.filter(w => isWordValidWithCurrentLetters(w));
-  };
+  const getFoundWordsValid = (): string[] => runState?.foundWordsAll.filter(isWordValidWithCurrentLetters) ?? [];
 
   /**
    * Obtener Set de palabras normalizadas encontradas (para prevenir duplicados)
@@ -327,77 +313,6 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
     return { ok: true };
   };
 
-  const isSuperHepta = (word: string): boolean => {
-    if (!runState) return false;
-    
-    const normalized = normalizeWord(word);
-    const normalizedCenter = normalizeChar(runState.puzzle.center, true);
-    const normalizedOuter = runState.puzzle.outer.map(l => normalizeChar(l, true));
-    const allLetters = [normalizedCenter, ...normalizedOuter];
-    
-    for (const letter of allLetters) {
-      if (!normalized.includes(letter)) {
-        return false;
-      }
-    }
-    
-    return true;
-  };
-
-  // Calcular puntos por palabra según longitud
-  const calculateWordPoints = (word: string, isSuperHepta: boolean): number => {
-    const len = word.length;
-    let points = 0;
-    
-    if (len === 3) points = 20;
-    else if (len === 4) points = 25;
-    else if (len === 5) points = 30;
-    else if (len === 6) points = 35;
-    else if (len === 7) points = 45;
-    else if (len >= 8) points = 55 + (len - 8) * 5;
-    
-    // Bonus SuperHepta
-    if (isSuperHepta) {
-      points += 60;
-    }
-    
-    return points;
-  };
-
-  // Calcular bonus por hitos cada 10 palabras
-  const calculateMilestoneBonus = (wordCount: number, previousStreak10Count: number): { bonus: number; newStreak10Count: number } => {
-    const currentMilestone = Math.floor(wordCount / 10);
-    
-    // CAP: después de 100 palabras (milestone 10), no dar más bonuses
-    if (currentMilestone > 10) {
-      return { bonus: 0, newStreak10Count: previousStreak10Count };
-    }
-    
-    // Si ya se cobró este hito, no dar bonus
-    if (currentMilestone <= previousStreak10Count) {
-      return { bonus: 0, newStreak10Count: previousStreak10Count };
-    }
-    
-    // Calcular bonus según el hito
-    const bonuses = [
-      0,    // 0: no usado
-      150,  // 1: 10 palabras
-      225,  // 2: 20 palabras
-      340,  // 3: 30 palabras
-      510,  // 4: 40 palabras
-      765,  // 5: 50 palabras
-      1147, // 6: 60 palabras (765 * 1.5)
-      1720, // 7: 70 palabras (1147 * 1.5)
-      2580, // 8: 80 palabras (1720 * 1.5)
-      3870, // 9: 90 palabras (2580 * 1.5)
-      5805, // 10: 100 palabras (3870 * 1.5)
-    ];
-    
-    const bonus = bonuses[currentMilestone] || 0;
-    
-    return { bonus, newStreak10Count: currentMilestone };
-  };
-
   // Verificar si puede cambiar de heptagrama gratis
   const canChangePuzzleFree = (): boolean => {
     if (!runState || puzzleSolutions.length === 0) return false;
@@ -424,7 +339,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       ? ((foundWordsValid.length / puzzleSolutions.length) * 100).toFixed(1)
       : '0.0';
     
-    const confirmMsg = t('exotic.restart_summary', foundWordsValid.length, puzzleSolutions.length, progressPercent, runState.scorePoints, runState.xpEarned);
+    const confirmMsg = t('exotic.restart_summary', foundWordsValid.length, puzzleSolutions.length, progressPercent, runState.scorePoints);
     
     if (!await ask({ title: t('exotic.change_question'), message: confirmMsg, action: t('exotic.change_free') })) return;
     
@@ -449,6 +364,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       const updatedRun: ExoticsRunState = {
         ...runState,
         puzzle: newPuzzle,
+        boardNumber: (runState.boardNumber ?? 0) + 1,
         foundWords: [], // Mantener por compatibilidad
         foundWordsAll: [], // Resetear histórico
         solutionsTotal: 0, // Se recalculará en el useEffect
@@ -458,11 +374,10 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
           reached100Found: false,
           claimed50PercentBonus: false,
         },
-        // MANTENER: scorePoints, xpEarned, extraLetters
+        // MANTENER: scorePoints, extraLetters
       };
       
-      setRunState(updatedRun);
-      saveExoticsRun(updatedRun);
+      if (!await persistRun(updatedRun)) return;
       setIsGeneratingNewPuzzle(false);
       
       setMessage(t('exotic.new_heptagram_loaded'));
@@ -471,7 +386,6 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       if (import.meta.env.DEV) {
         console.log('[ExoticsPlay] NEW_PUZZLE: Puzzle cambiado gratis. foundWordsAll reseteado:', {
           scorePoints: updatedRun.scorePoints,
-          xpEarned: updatedRun.xpEarned,
           newOuter: newPuzzle.outer,
         });
       }
@@ -502,7 +416,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
   };
 
   // 1. Pista de longitud (40 P)
-  const handleLengthHint = () => {
+  const handleLengthHint = async () => {
     if (!runState || runState.scorePoints < 40 || runState.statsUnlocked.lengthHint) return;
     
     // Calcular palabras restantes por longitud
@@ -521,8 +435,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       statsUnlocked: { ...runState.statsUnlocked, lengthHint: true },
       uiState: { ...runState.uiState, lengthHintExpanded: true },
     };
-    setRunState(updated);
-    saveExoticsRun(updated);
+    if (!await persistRun(updated)) return;
     setShowAbilitiesPanel(false);
     
     setMessage(t('exotic.length_unlocked'));
@@ -534,7 +447,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
   };
 
   // 2. Desbloquear "por letra inicial" (120 P)
-  const handleUnlockByStartLetter = () => {
+  const handleUnlockByStartLetter = async () => {
     if (!runState || runState.scorePoints < 120 || runState.statsUnlocked.byStartLetter) return;
     
     const updated: ExoticsRunState = {
@@ -544,8 +457,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       uiState: { ...runState.uiState, byStartLetterExpanded: true },
     };
     
-    setRunState(updated);
-    saveExoticsRun(updated);
+    if (!await persistRun(updated)) return;
     setShowAbilitiesPanel(false);
     
     setMessage(t('exotic.start_letter_unlocked'));
@@ -560,7 +472,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
   };
 
   // Confirmar cambio aleatorio tras selección
-  const confirmSwapRandom = () => {
+  const confirmSwapRandom = async () => {
     if (!runState || abilityFlow.selectedOuterIndex === null) return;
     
     const available = getAvailableLetters();
@@ -595,8 +507,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
     // Limpiar caché porque las letras cambiaron
     solutionsCacheRef.current.clear();
     
-    setRunState(updated);
-    saveExoticsRun(updated);
+    if (!await persistRun(updated)) return;
     setAbilityFlow({ type: null, selectedOuterIndex: null });
     
     if (import.meta.env.DEV) {
@@ -624,7 +535,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
   };
 
   // Confirmar cambio de letra concreta
-  const confirmSwapLetter = (newLetter: string) => {
+  const confirmSwapLetter = async (newLetter: string) => {
     if (!runState || abilityFlow.selectedOuterIndex === null) return;
     
     const oldLetter = runState.puzzle.outer[abilityFlow.selectedOuterIndex];
@@ -648,8 +559,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
     // Limpiar caché porque las letras cambiaron
     solutionsCacheRef.current.clear();
     
-    setRunState(updated);
-    saveExoticsRun(updated);
+    if (!await persistRun(updated)) return;
     setShowLetterSelector(false);
     setAbilityFlow({ type: null, selectedOuterIndex: null });
     
@@ -664,7 +574,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
   };
 
   // 5. Comprar letra aleatoria (450 P)
-  const handleBuyLetterRandom = () => {
+  const handleBuyLetterRandom = async () => {
     if (!runState || runState.scorePoints < 450) return;
     
     const available = getAvailableLetters();
@@ -684,8 +594,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       // foundWordsAll se mantiene automáticamente
     };
     
-    setRunState(updated);
-    saveExoticsRun(updated);
+    if (!await persistRun(updated)) return;
     setShowAbilitiesPanel(false);
     
     if (import.meta.env.DEV) {
@@ -707,7 +616,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
   };
 
   // Confirmar compra de letra concreta
-  const confirmBuyLetter = (letter: string) => {
+  const confirmBuyLetter = async (letter: string) => {
     if (!runState) return;
     
     // MODIFY_PUZZLE: Añadir letra extra, mantener foundWordsAll
@@ -719,8 +628,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       // foundWordsAll se mantiene automáticamente
     };
     
-    setRunState(updated);
-    saveExoticsRun(updated);
+    if (!await persistRun(updated)) return;
     setShowLetterSelector(false);
     
     if (import.meta.env.DEV) {
@@ -733,7 +641,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
   };
 
   // 7. Mezclar letras (10 P)
-  const handleShuffleLetters = () => {
+  const handleShuffleLetters = async () => {
     if (!runState || runState.scorePoints < 10) return;
     
     // Cobrar y aplicar shuffle
@@ -744,8 +652,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       scorePoints: runState.scorePoints - 10,
     };
     
-    setRunState(updated);
-    saveExoticsRun(updated);
+    if (!await persistRun(updated)) return;
     setShowAbilitiesPanel(false);
     
     setMessage(t('exotic.shuffled'));
@@ -757,7 +664,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
   };
 
   // 8. Doble puntos x10 palabras (240 P)
-  const handleDoublePointsBoost = () => {
+  const handleDoublePointsBoost = async () => {
     if (!runState || runState.scorePoints < 240) return;
     
     const updated: ExoticsRunState = {
@@ -766,8 +673,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       scorePoints: runState.scorePoints - 240,
     };
     
-    setRunState(updated);
-    saveExoticsRun(updated);
+    if (!await persistRun(updated)) return;
     setShowAbilitiesPanel(false);
     
     setMessage(t('exotic.double_points_active'));
@@ -791,11 +697,6 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
     const confirmMsg = t('exotic.restart_info');
     if (!await ask({ title: t('exotic.buy_question'), message: confirmMsg, action: t('exotic.buy_confirm') })) return;
     
-    // Cobrar primero
-    const updatedWithCost = { ...runState, scorePoints: runState.scorePoints - 350 };
-    setRunState(updatedWithCost);
-    saveExoticsRun(updatedWithCost);
-    
     setIsGeneratingNewPuzzle(true);
     setGenerationProgress({ attempts: 0, lastCount: 0 });
     
@@ -809,17 +710,16 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       
       if (!newPuzzle) {
         notice(t('exotic.refund_generate_failed'));
-        const refunded = { ...updatedWithCost, scorePoints: updatedWithCost.scorePoints + 350 };
-        setRunState(refunded);
-        saveExoticsRun(refunded);
         setIsGeneratingNewPuzzle(false);
         return;
       }
       
       // NEW_PUZZLE: Resetear foundWordsAll
       const updated: ExoticsRunState = {
-        ...updatedWithCost,
+        ...runState,
+        scorePoints: runState.scorePoints - 350,
         puzzle: newPuzzle,
+        boardNumber: (runState.boardNumber ?? 0) + 1,
         foundWords: [], // Mantener compatibilidad
         foundWordsAll: [], // Resetear histórico
         solutionsTotal: 0,
@@ -834,8 +734,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       // Limpiar caché porque es un puzzle completamente nuevo
       solutionsCacheRef.current.clear();
       
-      setRunState(updated);
-      saveExoticsRun(updated);
+      if (!await persistRun(updated)) return;
       setIsGeneratingNewPuzzle(false);
       setShowAbilitiesPanel(false);
       
@@ -851,15 +750,12 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
     } catch (error) {
       console.error('[ExoticsPlay] Error al generar puzzle:', error);
       notice(t('exotic.refund_error'));
-      const refunded = { ...updatedWithCost, scorePoints: updatedWithCost.scorePoints + 350 };
-      setRunState(refunded);
-      saveExoticsRun(refunded);
       setIsGeneratingNewPuzzle(false);
     }
   };
 
-  const handleSubmit = (word: string) => {
-    if (!runState) return;
+  const handleSubmit = async (word: string) => {
+    if (!runState || submittingWord.current) return;
     
     const result = validateWordExotic(word);
     const playerState = loadPlayerState();
@@ -880,110 +776,39 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
     }
     
     const normalized = normalizeWord(word);
-    const newFoundWordsAll = [...runState.foundWordsAll, normalized].sort();
-    
-    // Calcular foundWordsValid DESPUÉS de añadir la nueva palabra
-    // (para usar en progreso y hitos)
-    const newFoundWordsValid = newFoundWordsAll.filter(w => isWordValidWithCurrentLetters(w));
-    const validWordCount = newFoundWordsValid.length;
-    
-    // Verificar si es SuperHepta
-    const isSH = isSuperHepta(normalized);
-    
-    // Calcular puntos de la palabra
-    let wordPoints = calculateWordPoints(normalized, isSH);
-    
-    // Aplicar multiplicador de doble puntos si está activo
-    const hasDoublePoints = runState.doublePointsRemaining > 0;
-    if (hasDoublePoints) {
-      wordPoints *= 2;
+    submittingWord.current = true;
+    let saved: Awaited<ReturnType<typeof recordExoticWord>>;
+    try {
+      saved = await recordExoticWord(runState, normalized, puzzleSolutions.length);
+    } catch {
+      showTimedMessage(t('game.save_error'), 'error', 3000);
+      return;
+    } finally { submittingWord.current = false; }
+    setRunState(saved.state);
+    if (saved.outcome === 'board-changed') {
+      showTimedMessage(t('game.save_error'), 'error', 3000);
+      return;
     }
-    
-    // Verificar hito cada 10 palabras VÁLIDAS (NO se multiplica)
-    const { bonus: milestoneBonus, newStreak10Count } = calculateMilestoneBonus(
-      validWordCount,
-      runState.streak10Count
-    );
-    
-    // Calcular puntos totales
-    const totalPointsThisWord = wordPoints + milestoneBonus;
-    let newScore = runState.scorePoints + totalPointsThisWord;
-    
-    // Decrementar doublePointsRemaining
-    const newDoublePoints = hasDoublePoints ? runState.doublePointsRemaining - 1 : 0;
-    
-    // Calcular XP (40% de los puntos, redondeado)
-    const xpFromPoints = Math.round(totalPointsThisWord * 0.4);
-    let newXP = runState.xpEarned + xpFromPoints;
-    
-    // Verificar si alcanzó el 50% y dar bonus único de +250 P (usar foundWordsValid)
-    const progressPercent = puzzleSolutions.length > 0 
-      ? validWordCount / puzzleSolutions.length 
-      : 0;
-    const reached50 = progressPercent >= 0.5;
-    let bonus50Percent = 0;
-    const newMilestones = { ...runState.milestones };
-    
-    if (reached50 && !runState.milestones.reached50Percent && !runState.milestones.claimed50PercentBonus) {
-      bonus50Percent = 250;
-      newScore += bonus50Percent;
-      newXP += Math.round(bonus50Percent * 0.4); // +100 XP del bonus
-      newMilestones.reached50Percent = true;
-      newMilestones.claimed50PercentBonus = true;
-      
-      if (import.meta.env.DEV) {
-        console.log(`[ExoticsPlay] 🎯 ¡50% ALCANZADO! Bonus: +${bonus50Percent} P (+100 XP)`);
-      }
-    }
-    
-    // Verificar si alcanzó 100 palabras VÁLIDAS encontradas
-    if (validWordCount >= 100 && !runState.milestones.reached100Found) {
-      newMilestones.reached100Found = true;
-    }
-    
-    // Log detallado en desarrollo
-    if (import.meta.env.DEV) {
-      console.log(
-        `[ExoticsPlay] 📊 Palabra aceptada: "${normalized}"`,
-        `\n  Longitud: ${normalized.length}`,
-        `\n  SuperHepta: ${isSH}`,
-        `\n  Puntos base: ${wordPoints}${isSH ? ' (incluye +60 SuperHepta)' : ''}`,
-        milestoneBonus > 0 ? `\n  🎉 HITO! ${validWordCount} palabras → +${milestoneBonus} P` : '',
-        bonus50Percent > 0 ? `\n  🎯 BONUS 50%! → +${bonus50Percent} P` : '',
-        `\n  Total P: +${totalPointsThisWord + bonus50Percent}`,
-        `\n  XP ganada: +${Math.round((totalPointsThisWord + bonus50Percent) * 0.4)}`,
-        `\n  Nuevos totales: ${newScore} P, ${newXP} XP`,
-        `\n  Palabras válidas: ${validWordCount}/${runState.solutionsTotal}`,
-        `\n  Palabras totales (históricas): ${newFoundWordsAll.length}`,
-        `\n  Progreso: ${Math.round(progressPercent * 100)}%`
-      );
-    }
-    
-    // Actualizar estado
-    const updatedRun: ExoticsRunState = {
-      ...runState,
-      foundWords: newFoundWordsAll,
-      foundWordsAll: newFoundWordsAll,
-      scorePoints: newScore,
-      xpEarned: newXP,
-      streak10Count: newStreak10Count,
-      milestones: newMilestones,
-      doublePointsRemaining: newDoublePoints,
-    };
-    
-    setRunState(updatedRun);
-    saveExoticsRun(updatedRun);
     setClickedWord('');
-    
+    if (!saved.reward) {
+      triggerFeedback(buildValidationFeedbackIntent({ ok: false, code: 'already-found' }, t));
+      return;
+    }
+    const { isSH, doubled, milestoneBonus, validWordCount, bonus50Percent, points } = saved.reward;
     const details: string[] = [];
     if (isSH) details.push(t('feedback.superhepta'));
-    if (hasDoublePoints) details.push(t('exotic.double_left', newDoublePoints));
+    if (doubled) details.push(t('exotic.double_left', saved.reward.state.doublePointsRemaining));
     if (milestoneBonus) details.push(t('exotic.bonus_words', validWordCount, milestoneBonus));
     if (bonus50Percent) details.push(t('exotic.half', bonus50Percent));
 
+    if (saved.promotion) {
+      const rewards = [...details];
+      if (validWordCount === puzzleSolutions.length) rewards.push(t('study.board_complete'));
+      setPromotion({ rank: saved.promotion, reward: rewards.join(' · ') });
+    }
     const successIntent = buildSuccessFeedbackIntent(isSH ? 'superhepta' : 'correct');
     successIntent.bannerText = (isCatalan ? getCatalanSpellings(normalized)[0] : normalized).toUpperCase();
-    successIntent.reward = `+${newScore - runState.scorePoints} P`;
+    successIntent.reward = `+${points} P`;
     triggerFeedback(successIntent, { soundEnabled: playerState.settings.soundEnabled });
     showTimedMessage(
       details.join(' · '),
@@ -1000,33 +825,17 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       ? (foundWordsValid.length / puzzleSolutions.length) * 100 
       : 0;
     
-    const confirmMsg = t('exotic.confirm_end_run')
-      .replace('{0}', String(runState.scorePoints)).replace('{1}', String(runState.xpEarned))
-      .replace('{2}', t('exotic.valid_count', foundWordsValid.length, puzzleSolutions.length, progressPercent.toFixed(1)));
+    const confirmMsg = t('exotic.confirm_end_run', runState.scorePoints,
+      t('exotic.valid_count', foundWordsValid.length, puzzleSolutions.length, progressPercent.toFixed(1)));
     
     if (await ask({ title: t('exotic.finish_question'), message: confirmMsg, action: t('exotic.end_run') })) {
-      // Sumar XP al playerState global
-      const playerState = loadPlayerState();
-      const oldXP = playerState.xpTotal;
-      const oldLevel = playerState.level;
-      
-      playerState.xpTotal += runState.xpEarned;
-      playerState.level = calculateLevel(playerState.xpTotal);
-      
-      // Guardar cosmetics unlock si ya existe en playerState
-      // (por ahora no hay sistema de cosméticos en exóticos, así que se mantiene igual)
-      
-      savePlayerState(playerState);
-      
-      if (import.meta.env.DEV) {
-        console.log('[ExoticsPlay] Run terminada por el usuario');
-        console.log(`[ExoticsPlay] XP ganada: +${runState.xpEarned} (${oldXP} → ${playerState.xpTotal})`);
-        console.log(`[ExoticsPlay] Nivel: ${oldLevel} → ${playerState.level}`);
+      try {
+        await finishExoticsRun(runState.runId);
+      } catch {
+        notice(t('game.save_error'));
+        return;
       }
-      
-      // Limpiar run state de localStorage
-      clearExoticsRun();
-      
+
       // Volver a ExoticsHome
       onBack();
     }
@@ -1054,6 +863,7 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
   }
 
   return (
+    <GameStudyVisit key={gameKey} gameKey={gameKey} view={{ shuffleSeed }} promotion={promotion} dismiss={() => setPromotion(null)}>
     <PageContainer className="play-page play-exotic">
       <MenuHeader mode="exotic" title={t('home.exotic_title')} onBack={onBack} />
       
@@ -1151,13 +961,12 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
                 <button 
                   className="btn-toggle-hint"
                   aria-label={t('exotic.length_hints')} aria-expanded={runState.uiState.lengthHintExpanded}
-                  onClick={() => {
+                  onClick={async () => {
                     const updated = {
                       ...runState,
                       uiState: { ...runState.uiState, lengthHintExpanded: !runState.uiState.lengthHintExpanded }
                     };
-                    setRunState(updated);
-                    saveExoticsRun(updated);
+                    if (!await persistRun(updated)) return;
                   }}
                 >
                   <span aria-hidden="true">{runState.uiState.lengthHintExpanded ? '−' : '+'}</span>
@@ -1195,13 +1004,12 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
                 <button 
                   className="btn-toggle-hint"
                   aria-label={t('game.initial')} aria-expanded={runState.uiState.byStartLetterExpanded}
-                  onClick={() => {
+                  onClick={async () => {
                     const updated = {
                       ...runState,
                       uiState: { ...runState.uiState, byStartLetterExpanded: !runState.uiState.byStartLetterExpanded }
                     };
-                    setRunState(updated);
-                    saveExoticsRun(updated);
+                    if (!await persistRun(updated)) return;
                   }}
                 >
                   <span aria-hidden="true">{runState.uiState.byStartLetterExpanded ? '−' : '+'}</span>
@@ -1488,5 +1296,6 @@ export default function ExoticsPlay({ onBack, dictionary }: ExoticsPlayProps) {
       )}
       {dialog}
     </PageContainer>
+    </GameStudyVisit>
   );
 }

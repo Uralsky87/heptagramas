@@ -71,11 +71,11 @@ Sistema de 8 habilidades compradas con P (puntos) que mejoran la experiencia de 
 
 ### 8. 🔮 Nuevo Heptagrama (350 P)
 - **Función**: `handleBuyNewPuzzle()`
-- **Efecto**: Genera nuevo puzzle conservando P y XP
+- **Efecto**: Genera un nuevo puzzle con los puntos restantes
 - **Lógica**:
   - Genera nuevo puzzle (50-500 soluciones)
   - Resetea foundWords, extraLetters, progreso
-  - CONSERVA scorePoints y xpEarned (menos el coste)
+  - CONSERVA el saldo de puntos tras descontar el coste
 - **Restricción**: Solo disponible si progreso < 50%
 - **UI**: Botón deshabilitado si progreso ≥ 50%
 

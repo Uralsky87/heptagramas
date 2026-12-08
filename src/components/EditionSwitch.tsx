@@ -26,8 +26,7 @@ export default function EditionSwitch() {
       })}
     </div>
     {confirm && <PaperDialog title={ca ? 'Edició en castellà' : 'Edición en catalán'} onDismiss={() => setConfirm(false)}>
-      <p>{ca ? 'Hi trobaràs els teus heptagrames, les partides i el nivell de l’edició en castellà.'
-        : 'La edición catalana tiene sus propios heptagramas, palabras, partidas y nivel.'}</p>
+      <p>{t('home.other_edition_progress')}</p>
       <div className="confirmation-actions">
         <button autoFocus onClick={() => setConfirm(false)}>{ca ? 'Queda’t aquí' : 'Quedarme aquí'}</button>
         <button className="confirm-action" onClick={() => {

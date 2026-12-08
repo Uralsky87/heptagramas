@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import { loadExoticsRun, clearExoticsRun, createNewRun } from '../lib/exoticsStorage';
-import { loadPlayerState, savePlayerState } from '../lib/storageAdapter';
-import { calculateLevel } from '../lib/xpSystem';
+import { loadExoticsRun, finishExoticsRun, createNewRun } from '../lib/exoticsStorage';
 import { generateExoticPuzzle } from '../lib/generateExoticPuzzle';
 import type { DictionaryData } from '../lib/dictionary';
 import MenuHeader from './MenuHeader';
@@ -57,30 +55,15 @@ export default function ExoticsHome({ onBack, onStart, dictionary }: ExoticsHome
       return;
     }
     
-    const confirmMsg = t('exotic.confirm_end_run')
-      .replace('{0}', String(run.scorePoints))
-      .replace('{1}', String(run.xpEarned))
-      .replace('{2}', String(run.foundWords.length));
+    const confirmMsg = t('exotic.confirm_end_run', run.scorePoints, run.foundWords.length);
     
     if (await ask({ title: t('exotic.finish_question'), message: confirmMsg, action: t('exotic.end_run') })) {
-      // Sumar XP al playerState global
-      const playerState = loadPlayerState();
-      const oldXP = playerState.xpTotal;
-      const oldLevel = playerState.level;
-      
-      playerState.xpTotal += run.xpEarned;
-      playerState.level = calculateLevel(playerState.xpTotal);
-      
-      savePlayerState(playerState);
-      
-      if (import.meta.env.DEV) {
-        console.log('[ExoticsHome] Run terminada por el usuario');
-        console.log(`[ExoticsHome] XP ganada: +${run.xpEarned} (${oldXP} → ${playerState.xpTotal})`);
-        console.log(`[ExoticsHome] Nivel: ${oldLevel} → ${playerState.level}`);
+      try {
+        await finishExoticsRun(run.runId);
+      } catch {
+        notice(t('game.save_error'));
+        return;
       }
-      
-      // Limpiar run
-      clearExoticsRun();
       setHasRun(false);
       setRunInfo(null);
     }
@@ -108,7 +91,7 @@ export default function ExoticsHome({ onBack, onStart, dictionary }: ExoticsHome
         
         if (puzzle) {
           // Crear nueva run con el puzzle generado
-          const newRun = createNewRun(puzzle);
+          const newRun = await createNewRun(puzzle);
           
           if (import.meta.env.DEV) {
             console.log('[ExoticsHome] Nueva run creada:', newRun.runId);

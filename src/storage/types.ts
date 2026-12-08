@@ -5,10 +5,18 @@
 import type { PlayerSettings, PlayerState, ExoticsRunState } from '../types';
 
 // Versión del schema de guardado (para migraciones futuras)
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 // ========================================
-// Object Store: kv (key-value genérico)
+export interface Discovery {
+  word: string;
+  acceptedCount: number;
+}
+
+export interface DiscoveryStats {
+  distinctWords: number;
+  totalAccepted: number;
+}
 // ========================================
 
 export interface KVEntry {
@@ -60,6 +68,7 @@ export interface ExportData {
     playerState: PlayerStateWithVersion;
     settings?: PlayerSettings;
     exoticsRunState: ExoticsRunState | null;
+    discoveries?: Discovery[]; // Required since saveVersion 2
     daily: DailyProgress[];
     classic: ClassicProgress[];
     dailySessions?: DailySessionsMap; // Para compatibilidad con sistema actual

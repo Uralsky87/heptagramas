@@ -1,11 +1,11 @@
-import { createNewRun, loadExoticsRun, clearExoticsRun, hasActiveRun, saveExoticsRun } from '../lib/exoticsStorage';
+import { createNewRun, loadExoticsRun, finishExoticsRun, hasActiveRun, recordExoticWord } from '../lib/exoticsStorage';
 import type { ExoticPuzzle } from '../types';
 
 /**
  * Script de prueba para el sistema de storage de Exóticos
  * Ejecuta en consola: testExoticsStorage()
  */
-export function testExoticsStorage() {
+export async function testExoticsStorage() {
   console.log('=== TEST EXOTICS STORAGE ===\n');
   
   // 1. Verificar si hay run activa
@@ -20,7 +20,8 @@ export function testExoticsStorage() {
     allowExtraLetters: true,
   };
   
-  const newRun = createNewRun(puzzle);
+  if (hasActiveRun()) throw new Error('Termina la partida exótica antes de ejecutar la prueba.');
+  const newRun = await createNewRun(puzzle);
   console.log('   runId:', newRun.runId);
   console.log('   startedAt:', newRun.startedAt);
   console.log('   puzzle:', newRun.puzzle);
@@ -36,14 +37,8 @@ export function testExoticsStorage() {
   // 4. Simular progreso
   console.log('\n4. Simular progreso:');
   if (loaded) {
-    loaded.extraLetters = ['i', 'l'];
-    loaded.foundWords = ['ares', 'arte', 'ratones', 'salir'];
-    loaded.scorePoints = 150;
-    loaded.xpEarned = 25;
-    loaded.solutionsTotal = 250;
-    
-    saveExoticsRun(loaded);
-    
+    await recordExoticWord(loaded, 'arte', 250);
+    await recordExoticWord(loaded, 'ares', 250);
     console.log('   Progreso guardado');
   }
   
@@ -54,12 +49,11 @@ export function testExoticsStorage() {
     console.log('   extraLetters:', reloaded.extraLetters);
     console.log('   foundWords:', reloaded.foundWords.length, 'palabras');
     console.log('   scorePoints:', reloaded.scorePoints);
-    console.log('   xpEarned:', reloaded.xpEarned);
   }
   
   // 6. Limpiar
   console.log('\n6. Limpiar run:');
-  clearExoticsRun();
+  await finishExoticsRun(newRun.runId);
   console.log('   hasActiveRun():', hasActiveRun());
   
   console.log('\n=== TEST COMPLETADO ===');
